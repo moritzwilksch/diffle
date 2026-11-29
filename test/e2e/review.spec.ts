@@ -3,7 +3,16 @@
 // `__snapshots__/review.spec.ts/`.
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.js';
-import { clickLine, collapsed, filePaths, gotoFile, header, waitForHighlight, walkToFile } from './browser.js';
+import {
+  activePath,
+  clickLine,
+  collapsed,
+  filePaths,
+  gotoFile,
+  header,
+  waitForHighlight,
+  walkToFile,
+} from './browser.js';
 
 test('opens on the first changed file with the tree and threads panel', async ({ page }) => {
   await expect(page.locator('header')).toContainText('17 files');
@@ -181,6 +190,22 @@ test('scrolls both columns of a split diff together under the wheel with wrappin
   await pointAt(columns.first());
   await page.mouse.wheel(-40, 0);
   await expect.poll(offsets).toEqual([80, 80]);
+});
+
+// The tree's selected row mirrors the file under the reader's eyes: wheeling on moves it to the file
+// in view, with a line selected or not, so it shows which directory the reader is in.
+test('wheel scrolling moves the tree selection to the file in view, keeping the selected line', async ({ page }) => {
+  await gotoFile(page, 'tally/cli.py');
+  await clickLine(page, 'tally/cli.py', 28);
+  // The selection is in place before the wheel, so the old behavior would keep the bar on cli.py.
+  expect(await page.locator('[data-line][data-selected-line]').count()).toBeGreaterThan(0);
+  for (let i = 0; i < 30 && (await activePath(page)) !== 'tally/currency.py'; i++) {
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(50);
+  }
+  expect(await activePath(page)).toBe('tally/currency.py');
+  // The line stayed selected while the bar moved.
+  expect(await page.locator('[data-line][data-selected-line]').count()).toBeGreaterThan(0);
 });
 
 test('switches to the unified layout', async ({ page }) => {
