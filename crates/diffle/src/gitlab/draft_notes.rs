@@ -4,7 +4,7 @@ use reqwest::Method;
 use serde_json::{Value, json};
 
 use super::client::{GitlabClient, ok};
-use super::merge_requests::{all_pages, mr_path};
+use super::merge_requests::{all_pages, diff_refs, mr_path};
 use super::positions::{DiffRefs, FileDiff, anchor, position};
 use crate::error::ForgeError;
 use crate::forge::{Draft, DraftComment, ReviewComment};
@@ -35,11 +35,7 @@ pub async fn draft(gitlab: &dyn GitlabClient, repository: &str, iid: i64) -> Res
 
 /// The diff merge request `pull_request_id` (its API path) shows now, and the commits it is between.
 pub async fn diff_context(gitlab: &dyn GitlabClient, pull_request_id: &str) -> Result<DiffContext, ForgeError> {
-    let mr = ok(gitlab.request(Method::GET, pull_request_id, None, None).await?)?;
-    let sha = |key: &str| mr.pointer(&format!("/diff_refs/{key}")).and_then(Value::as_str).map(str::to_owned);
-    let (Some(base), Some(start), Some(head)) = (sha("base_sha"), sha("start_sha"), sha("head_sha")) else {
-        return Err(ForgeError::new("GitLab has not computed the merge request's diff yet; try again", 502));
-    };
+    let refs = diff_refs(&ok(gitlab.request(Method::GET, pull_request_id, None, None).await?)?)?;
     let files = all_pages(gitlab, &format!("{pull_request_id}/diffs"))
         .await?
         .iter()
@@ -48,7 +44,7 @@ pub async fn diff_context(gitlab: &dyn GitlabClient, pull_request_id: &str) -> R
             FileDiff::parse(text("old_path"), text("new_path"), text("diff"))
         })
         .collect();
-    Ok(DiffContext { refs: DiffRefs { base, start, head }, files })
+    Ok(DiffContext { refs, files })
 }
 
 /// Adds one draft note, positioned in `context`.

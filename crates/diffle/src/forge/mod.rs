@@ -1,6 +1,7 @@
 //! The forge a run's repositories live on, behind `Forge`, and what diffle does with it whichever
 //! forge it is: name a pull request, discover a comparison's, link lines, export threads as a draft
 //! review. Which forge a run talks to is decided where the run starts (`cli::repository`).
+pub mod connect;
 pub mod metadata;
 pub mod permalink;
 pub mod pulls;

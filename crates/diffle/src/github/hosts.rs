@@ -4,6 +4,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::forge::connect::{git_hosts, web_host};
 use crate::git::GitRepo;
 
 /// The one GitHub a run talks to: github.com, a GitHub Enterprise Server, or a GHE.com tenant.
@@ -49,16 +50,7 @@ impl GithubInstance {
     /// The instance whose web host is `host`: github.com, plus every `githubHosts` entry (git host →
     /// web host, the config file's `githubHosts`) that maps to it.
     fn at(host: &str, github_hosts: &HashMap<String, String>) -> Self {
-        let mut git_hosts = vec![host.to_owned()];
-        let mut mapped: Vec<&String> =
-            github_hosts.iter().filter(|(_, web)| *web == host).map(|(git, _)| git).collect();
-        mapped.sort();
-        for git in mapped {
-            if !git_hosts.contains(git) {
-                git_hosts.push(git.clone());
-            }
-        }
-        Self { host: host.to_owned(), git_hosts }
+        Self { host: host.to_owned(), git_hosts: git_hosts(host, github_hosts) }
     }
 }
 
@@ -94,17 +86,13 @@ pub async fn choose_instance(
         let web = github_hosts.get(&host).cloned().unwrap_or(host);
         return GithubInstance::at(&web, github_hosts);
     }
-    let known: BTreeSet<&str> = std::iter::once("github.com")
-        .chain(github_hosts.keys().map(String::as_str))
-        .chain(github_hosts.values().map(String::as_str))
-        .collect();
     let remotes = match repo {
         Some(repo) => repo.remotes().await.unwrap_or_default(),
         None => Vec::new(),
     };
     let host_of = |url: &str| {
         let (host, _) = parse_remote(url)?;
-        known.contains(host.as_str()).then(|| github_hosts.get(&host).cloned().unwrap_or(host))
+        web_host(host, "github.com", github_hosts)
     };
     if let Some(host) = remotes.iter().find(|r| r.name == "origin").and_then(|r| host_of(&r.url)) {
         return GithubInstance::at(&host, github_hosts);

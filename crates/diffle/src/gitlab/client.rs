@@ -8,6 +8,7 @@ use reqwest::header::{AUTHORIZATION, HeaderValue};
 use serde_json::Value;
 
 use crate::error::ForgeError;
+use crate::forge::connect::{cli_output, first_token};
 
 /// The environment variables holding a GitLab token, in the order diffle reads them, as glab does.
 pub const TOKEN_VARIABLES: [&str; 2] = ["GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN"];
@@ -20,29 +21,8 @@ pub fn no_token(host: &str) -> String {
 /// The token for `host` and where it came from: its environment variables, then the one `glab`
 /// holds. None when neither has one: diffle then runs without GitLab.
 pub async fn resolve_token(host: &str, env: impl Fn(&str) -> Option<String>) -> Option<(String, String)> {
-    resolve_token_with(env, || async move { glab_token(host).await }).await
-}
-
-/// `resolve_token` with `glab` standing in for `glab config get token --host <host>`. Test seam.
-pub async fn resolve_token_with<F: Future<Output = Option<String>>>(
-    env: impl Fn(&str) -> Option<String>,
-    glab: impl FnOnce() -> F,
-) -> Option<(String, String)> {
-    for name in TOKEN_VARIABLES {
-        if let Some(token) = env(name).map(|t| t.trim().to_owned()).filter(|t| !t.is_empty()) {
-            return Some((token, name.to_owned()));
-        }
-    }
-    glab().await.map(|token| (token, "glab config get token".to_owned()))
-}
-
-/// `glab`'s stored token for `host`, or none when glab is missing, signed out, or slow.
-async fn glab_token(host: &str) -> Option<String> {
-    let mut cmd = tokio::process::Command::new("glab");
-    cmd.args(["config", "get", "token", "--host", host]).stdin(std::process::Stdio::null()).kill_on_drop(true);
-    let out = tokio::time::timeout(Duration::from_secs(5), cmd.output()).await.ok()?.ok()?;
-    let token = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-    (out.status.success() && !token.is_empty()).then_some(token)
+    let glab = || async move { cli_output("glab", &["config", "get", "token", "--host", host]).await };
+    first_token(&TOKEN_VARIABLES, env, glab, "glab config get token").await
 }
 
 /// One answer: its HTTP status, its JSON body (null when empty), and the next page, if any.

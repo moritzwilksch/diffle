@@ -10,6 +10,7 @@ use reqwest::header::HeaderValue;
 use serde_json::{Value, json};
 
 use crate::error::ForgeError;
+use crate::forge::connect::{cli_output, first_token};
 
 /// The environment variables holding a token for `host`, in the order diffle reads them. gh's own
 /// split: GitHub Enterprise Server tokens live apart from github.com and GHE.com ones.
@@ -40,21 +41,12 @@ pub async fn resolve_token_with<F: Future<Output = Option<String>>>(
     env: impl Fn(&str) -> Option<String>,
     gh: impl FnOnce(String) -> F,
 ) -> Option<(String, String)> {
-    for name in token_variables(host) {
-        if let Some(token) = env(name).map(|t| t.trim().to_owned()).filter(|t| !t.is_empty()) {
-            return Some((token, name.to_owned()));
-        }
-    }
-    gh(host.to_owned()).await.map(|token| (token, "gh auth token".to_owned()))
+    first_token(&token_variables(host), env, || gh(host.to_owned()), "gh auth token").await
 }
 
 /// The only `gh` left: its stored token for `host`, or none when gh is missing, signed out, or slow.
 async fn gh_auth_token(host: &str) -> Option<String> {
-    let mut cmd = tokio::process::Command::new("gh");
-    cmd.args(["auth", "token", "--hostname", host]).stdin(std::process::Stdio::null()).kill_on_drop(true);
-    let out = tokio::time::timeout(Duration::from_secs(5), cmd.output()).await.ok()?.ok()?;
-    let token = String::from_utf8_lossy(&out.stdout).trim().to_owned();
-    (out.status.success() && !token.is_empty()).then_some(token)
+    cli_output("gh", &["auth", "token", "--hostname", host]).await
 }
 
 /// The transport the rest of the server knows: one GraphQL request, answered by its `data` or a

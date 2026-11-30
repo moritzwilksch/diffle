@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use super::client::{GitlabClient, ok};
 use super::hosts::parse_mr_url;
+use super::positions::DiffRefs;
 use crate::error::ForgeError;
 use crate::forge::PullRequest;
 use crate::protocol::GithubPullRequestState;
@@ -82,6 +83,15 @@ pub async fn open_merge_requests(
     Ok(found)
 }
 
+/// The commits a merge request's diff is between, which GitLab fills in shortly after creating it.
+pub fn diff_refs(mr: &Value) -> Result<DiffRefs, ForgeError> {
+    let sha = |key: &str| mr.pointer(&format!("/diff_refs/{key}")).and_then(Value::as_str).map(str::to_owned);
+    match (sha("base_sha"), sha("start_sha"), sha("head_sha")) {
+        (Some(base), Some(start), Some(head)) => Ok(DiffRefs { base, start, head }),
+        _ => Err(ForgeError::new("GitLab has not computed the merge request's diff yet; try again", 502)),
+    }
+}
+
 fn unexpected() -> ForgeError {
     ForgeError::new("unexpected merge request data from GitLab", 502)
 }
@@ -97,9 +107,7 @@ async fn parse(gitlab: &dyn GitlabClient, mr: &Value, timeout: Option<Duration>)
         "closed" | "locked" => GithubPullRequestState::Closed,
         _ => return Err(unexpected()),
     };
-    let Some(refs) = mr.get("diff_refs").filter(|r| !r.is_null()) else {
-        return Err(ForgeError::new("GitLab has not computed the merge request's diff yet; try again", 502));
-    };
+    let refs = diff_refs(mr)?;
     let ids =
         (mr.get("source_project_id").and_then(Value::as_i64), mr.get("target_project_id").and_then(Value::as_i64));
     let head_repository = match ids {
@@ -113,10 +121,10 @@ async fn parse(gitlab: &dyn GitlabClient, mr: &Value, timeout: Option<Duration>)
         state,
         is_draft: mr.get("draft").and_then(Value::as_bool).unwrap_or(false),
         // The target branch's commit the diff starts from, as a pull request's base tip.
-        base_ref_oid: text(refs, "start_sha")?,
+        base_ref_oid: refs.start,
         base_ref_name: text(mr, "target_branch")?,
         head_ref_name: text(mr, "source_branch")?,
-        head_ref_oid: text(refs, "head_sha")?,
+        head_ref_oid: refs.head,
         head_repository,
         url,
     })

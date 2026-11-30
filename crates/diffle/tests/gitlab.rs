@@ -10,7 +10,6 @@ use common::{TestRepo, git_in};
 use diffle::error::{Error, ForgeError};
 use diffle::forge::pulls::view_pr;
 use diffle::forge::review::{ExportInput, ReviewExporter};
-use diffle::gitlab::client::resolve_token_with;
 use diffle::gitlab::hosts::{GitlabInstance, choose_instance};
 use diffle::mode::resolve::{remote_points_at, resolve_review};
 use diffle::protocol::{
@@ -182,20 +181,6 @@ async fn refuses_to_position_notes_once_the_merge_request_moved_on() {
 }
 
 #[tokio::test]
-async fn reads_the_token_from_gitlab_token_then_gitlab_access_token_then_glab() {
-    fn env(vars: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
-        move |name: &str| vars.iter().find(|(k, _)| *k == name).map(|(_, v)| (*v).to_owned())
-    }
-    let glab = || async { Some("from-glab".to_owned()) };
-    let both = env(&[("GITLAB_TOKEN", "a"), ("GITLAB_ACCESS_TOKEN", "b")]);
-    assert_eq!(resolve_token_with(both, glab).await, Some(("a".into(), "GITLAB_TOKEN".into())));
-    let access = env(&[("GITLAB_TOKEN", " "), ("GITLAB_ACCESS_TOKEN", "b")]);
-    assert_eq!(resolve_token_with(access, glab).await, Some(("b".into(), "GITLAB_ACCESS_TOKEN".into())));
-    let from_glab = resolve_token_with(env(&[]), glab).await;
-    assert_eq!(from_glab, Some(("from-glab".into(), "glab config get token".into())));
-}
-
-#[tokio::test]
 async fn talks_to_gitlab_when_the_merge_request_url_or_origin_is_on_one() {
     let repo_with = |origin: &str| {
         let t = TestRepo::new();
@@ -212,6 +197,9 @@ async fn talks_to_gitlab_when_the_merge_request_url_or_origin_is_on_one() {
     assert_eq!(choose_instance(&hosts, Some(&github), None).await, None);
     assert_eq!(choose_instance(&hosts, Some(&com), Some("https://github.com/o/r/pull/7")).await, None);
     assert_eq!(choose_instance(&HashMap::new(), None, Some(MR_URL)).await, Some(GitlabInstance::gitlab_com()));
+    let unconfigured = choose_instance(&HashMap::new(), None, Some("https://git.corp/g/r/-/merge_requests/7")).await;
+    let git_corp = GitlabInstance { host: "git.corp".into(), git_hosts: vec!["git.corp".into()] };
+    assert_eq!(unconfigured, Some(git_corp));
 }
 
 #[test]

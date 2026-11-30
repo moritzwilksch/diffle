@@ -1,9 +1,10 @@
 //! Which GitLab a run talks to, which remotes point at it, and the urls it names things by.
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use regex::Regex;
 
+use crate::forge::connect::{git_hosts, web_host};
 use crate::git::GitRepo;
 
 /// The one GitLab a run talks to: gitlab.com or a self-managed instance.
@@ -39,16 +40,7 @@ impl GitlabInstance {
 
     /// The instance whose web host is `host`, plus every `gitlabHosts` entry that maps to it.
     fn at(host: &str, gitlab_hosts: &HashMap<String, String>) -> Self {
-        let mut git_hosts = vec![host.to_owned()];
-        let mut mapped: Vec<&String> =
-            gitlab_hosts.iter().filter(|(_, web)| *web == host).map(|(git, _)| git).collect();
-        mapped.sort();
-        for git in mapped {
-            if !git_hosts.contains(git) {
-                git_hosts.push(git.clone());
-            }
-        }
-        Self { host: host.to_owned(), git_hosts }
+        Self { host: host.to_owned(), git_hosts: git_hosts(host, gitlab_hosts) }
     }
 }
 
@@ -82,28 +74,28 @@ pub fn parse_mr_url(url: &str) -> Option<(String, String, i64)> {
     Some((host, m[2].to_owned(), m[3].parse().ok()?))
 }
 
-/// The GitLab a run talks to, when it talks to one: the merge request url's host, else origin's,
-/// when that is gitlab.com or a configured git or web host. Any other run is left to other forges.
+/// The GitLab a run talks to, when it talks to one: a merge request url's host, configured or not,
+/// else origin's when that is gitlab.com or a configured git or web host. Any other run is left to
+/// other forges.
 pub async fn choose_instance(
     gitlab_hosts: &HashMap<String, String>,
     repo: Option<&GitRepo>,
     selector: Option<&str>,
 ) -> Option<GitlabInstance> {
-    let known: BTreeSet<&str> = std::iter::once("gitlab.com")
-        .chain(gitlab_hosts.keys().map(String::as_str))
-        .chain(gitlab_hosts.values().map(String::as_str))
-        .collect();
-    let web = |host: String| known.contains(host.as_str()).then(|| gitlab_hosts.get(&host).cloned().unwrap_or(host));
-    // A url names its forge outright: a merge request on a GitLab, or anything else on another.
+    // A url names its forge outright: `/-/merge_requests/` is GitLab's alone, so any host serving
+    // one is a GitLab; any other url is another forge's.
     if let Some(selector) = selector.filter(|s| s.to_lowercase().starts_with("http")) {
-        return parse_mr_url(selector).and_then(|(host, _, _)| web(host)).map(|h| GitlabInstance::at(&h, gitlab_hosts));
+        let mapped = |host: String| gitlab_hosts.get(&host).cloned().unwrap_or(host);
+        return parse_mr_url(selector).map(|(host, _, _)| GitlabInstance::at(&mapped(host), gitlab_hosts));
     }
     let remotes = match repo {
         Some(repo) => repo.remotes().await.unwrap_or_default(),
         None => Vec::new(),
     };
     let origin = remotes.iter().find(|r| r.name == "origin").and_then(|r| parse_remote(&r.url));
-    origin.and_then(|(host, _)| web(host)).map(|h| GitlabInstance::at(&h, gitlab_hosts))
+    origin
+        .and_then(|(host, _)| web_host(host, "gitlab.com", gitlab_hosts))
+        .map(|h| GitlabInstance::at(&h, gitlab_hosts))
 }
 
 #[cfg(test)]
