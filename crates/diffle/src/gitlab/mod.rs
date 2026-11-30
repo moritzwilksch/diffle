@@ -68,9 +68,9 @@ impl Forge for Gitlab {
         &self.instance.host
     }
 
-    fn label(&self) -> String {
+    fn label(&self) -> (&'static str, String) {
         let host = &self.instance.host;
-        if host == "gitlab.com" { "gitlab".to_owned() } else { format!("gitlab {host}") }
+        ("🦊", if host == "gitlab.com" { "gitlab".to_owned() } else { format!("gitlab {host}") })
     }
 
     fn serves(&self, host: &str) -> bool {
