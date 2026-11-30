@@ -38,7 +38,8 @@ async fn base_repository(repo: Option<&GitRepo>, forge: &dyn Forge) -> Result<St
             Err(bad(format!("no remote on {}; name the pull request by url", forge.host())).into())
         }
         None => {
-            Err(bad(format!("{} GitHub remotes and no origin; name the pull request by url", remotes.len())).into())
+            let (n, name) = (remotes.len(), forge.name());
+            Err(bad(format!("{n} {name} remotes and no origin; name the pull request by url")).into())
         }
     }
 }

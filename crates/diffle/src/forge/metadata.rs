@@ -43,7 +43,7 @@ pub async fn discover_pull_request(
     let reason = if pr.state != GithubPullRequestState::Open {
         Some("The pull request is not open".to_owned())
     } else if snap.old_sha == WORKTREE || snap.new_sha == WORKTREE {
-        Some("GitHub cannot anchor comments to the worktree".to_owned())
+        Some(format!("{} cannot anchor comments to the worktree", forge.name()))
     } else if snap.new_sha != pr.head_ref_oid {
         Some("The comparison does not end at the pull request head".to_owned())
     } else {
@@ -69,7 +69,7 @@ async fn matching_pr(repo: &GitRepo, snap: &Snapshot, forge: &dyn Forge) -> Resu
     };
     let repository = |remote: &str| remotes.iter().find(|r| r.name == remote).and_then(|r| forge.repository(&r.url));
     let (Some(base_repo), Some(head_repo)) = (repository(&old.remote), repository(&new.remote)) else {
-        return Ok(Err("Both branches must have GitHub remotes".into()));
+        return Ok(Err(format!("Both branches must have {} remotes", forge.name())));
     };
     let mut prs: Vec<PullRequest> = forge
         .open_pull_requests(&base_repo, &new.branch, Some(&old.branch), Some(LOOKUP_TIMEOUT))

@@ -51,6 +51,10 @@ impl Github {
 }
 
 impl Forge for Github {
+    fn name(&self) -> &'static str {
+        "GitHub"
+    }
+
     fn host(&self) -> &str {
         &self.instance.host
     }
@@ -148,7 +152,12 @@ impl Forge for Github {
         })
     }
 
-    fn update_draft_comment<'a>(&'a self, id: &'a str, body: &'a str) -> BoxFuture<'a, Result<(), ForgeError>> {
+    fn update_draft_comment<'a>(
+        &'a self,
+        _: &'a Draft,
+        id: &'a str,
+        body: &'a str,
+    ) -> BoxFuture<'a, Result<(), ForgeError>> {
         Box::pin(async move { pending_review::update_comment(self.graphql()?, id, body).await })
     }
 }

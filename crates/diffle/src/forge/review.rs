@@ -106,7 +106,7 @@ pub async fn export_review(
     thread_ids: Option<&[String]>,
 ) -> Result<GithubExportResponse, ForgeError> {
     if new_sha == "worktree" {
-        return Err(ForgeError::conflict("GitHub cannot anchor comments to the worktree"));
+        return Err(ForgeError::conflict(format!("{} cannot anchor comments to the worktree", forge.name())));
     }
     let BuiltReview { mut comments, ids, mut skipped } = build_review(threads, thread_ids);
     if comments.is_empty() {
@@ -162,7 +162,7 @@ pub async fn export_review(
             skipped.push(skip(id, "already in the review"));
             continue;
         }
-        forge.update_draft_comment(&hit.id, &c.body).await.map_err(|e| partial(updated, posted, e))?;
+        forge.update_draft_comment(&draft, &hit.id, &c.body).await.map_err(|e| partial(updated, posted, e))?;
         updated += 1;
     }
     for c in add {

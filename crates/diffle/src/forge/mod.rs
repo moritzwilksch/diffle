@@ -65,7 +65,8 @@ pub struct DraftComment {
 /// The viewer's own draft review on a pull request, as read before any write.
 #[derive(Clone, Debug)]
 pub struct Draft {
-    /// The forge's id of the pull request.
+    /// How the forge's API identifies the pull request. The forge sets it when reading the draft
+    /// and reads it back when writing to the draft.
     pub pull_request_id: String,
     /// The draft review, when the viewer has one; without one, the first write creates it.
     pub review_id: Option<String>,
@@ -78,6 +79,8 @@ pub struct Draft {
 /// Network errors carry the forge's own message: 409 for something the user can fix (a rejected
 /// token, a missing resource), 502 for the forge's failures.
 pub trait Forge: Send + Sync {
+    /// The forge's product name, as messages show it.
+    fn name(&self) -> &'static str;
     /// The web host: pull request urls, the UI, the API.
     fn host(&self) -> &str;
     /// How the startup line names it.
@@ -135,6 +138,11 @@ pub trait Forge: Send + Sync {
         draft: &'a Draft,
         comment: &'a ReviewComment,
     ) -> BoxFuture<'a, Result<(), ForgeError>>;
-    /// Rewrites the text of the draft comment `id` where it sits.
-    fn update_draft_comment<'a>(&'a self, id: &'a str, body: &'a str) -> BoxFuture<'a, Result<(), ForgeError>>;
+    /// Rewrites the text of the draft comment `id` of `draft` where it sits.
+    fn update_draft_comment<'a>(
+        &'a self,
+        draft: &'a Draft,
+        id: &'a str,
+        body: &'a str,
+    ) -> BoxFuture<'a, Result<(), ForgeError>>;
 }
