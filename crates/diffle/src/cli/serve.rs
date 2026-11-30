@@ -13,9 +13,8 @@ use super::repository::open_review_repository;
 use super::timing::Timing;
 use crate::comments::format::format_prompt;
 use crate::error::Error;
+use crate::forge::Forge;
 use crate::git::GitRepo;
-use crate::github::client::token_variables;
-use crate::github::hosts::Github;
 use crate::lsp::pool::LspPool;
 use crate::protocol::{EnterRequest, Live, Snapshot, ThreadQuery, ThreadState, Viewport, comparison_label};
 use crate::server::announce::{Announced, Lookup, announce, lookup};
@@ -38,7 +37,7 @@ pub async fn run(req: EnterRequest, opts: GlobalOpts) -> anyhow::Result<()> {
     };
     let mut req = req;
     let opened = open_review_repository(&mut req, &dir, &config.get().github_hosts).await?;
-    let (repo, github, token_source) = (opened.repo.clone(), opened.github.clone(), opened.token_source.clone());
+    let (repo, forge, token_source) = (opened.repo.clone(), opened.forge.clone(), opened.token_source.clone());
     // Dropped last: a foreign pull request's clone goes once git is done with it.
     let _clone = opened.clone;
     timing.mark("open repository");
@@ -47,7 +46,7 @@ pub async fn run(req: EnterRequest, opts: GlobalOpts) -> anyhow::Result<()> {
     let context = opts.context.unwrap_or_else(|| config.get().context_lines.clamp(0, 10_000) as u32);
     let session_opts = SessionOptions {
         watch: !opts.no_watch,
-        github: github.clone(),
+        forge: forge.clone(),
         context,
         follow_refs: config.get().follow_refs,
         checkout: !opts.no_checkout && !opts.no_lsp,
@@ -86,7 +85,7 @@ pub async fn run(req: EnterRequest, opts: GlobalOpts) -> anyhow::Result<()> {
         &server,
         &repo,
         lsp.clone(),
-        (&github, token_source.as_deref()),
+        (&forge, token_source.as_deref()),
         &mut timing,
     );
     let started = tokio::select! {
@@ -120,7 +119,7 @@ async fn start(
     server: &Mutex<Served>,
     repo: &GitRepo,
     lsp: Option<Arc<LspPool>>,
-    (github, token_source): (&Github, Option<&str>),
+    (forge, token_source): (&Arc<dyn Forge>, Option<&str>),
     timing: &mut Timing,
 ) -> anyhow::Result<()> {
     // One run per git dir. A silent run is busy, not gone: it still holds the git dir.
@@ -162,17 +161,10 @@ async fn start(
     }
     crate::status!("🚀 diffle {} running at {}", dim(concat!("v", env!("CARGO_PKG_VERSION"))), cyan(&url));
     crate::status!("📂 {} {}", dim("repo"), repo.root.display());
-    let host = &github.instance.host;
-    let label = dim(&if host == "github.com" { "github".to_owned() } else { format!("github {host}") });
-    match (&github.client, token_source) {
-        (Some(_), Some(source)) => crate::status!("🐙 {label} {}", dim(&format!("token from {source}"))),
-        _ => {
-            let vars = token_variables(host).join(", ");
-            crate::status!(
-                "🐙 {label} {}",
-                dim(&format!("off: no token in {vars} or gh auth token --hostname {host}"))
-            );
-        }
+    let label = dim(&forge.label());
+    match token_source.filter(|_| forge.connected()) {
+        Some(source) => crate::status!("🐙 {label} {}", dim(&format!("token from {source}"))),
+        None => crate::status!("🐙 {label} {}", dim(&format!("off: no token in {}", forge.token_sources()))),
     }
 
     let snap = session.start(review).await?;

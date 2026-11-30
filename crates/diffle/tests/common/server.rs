@@ -1,7 +1,6 @@
 //! A real server over a temporary repository, and a client that may set any header.
 use std::sync::Arc;
 
-use diffle::github::hosts::Github;
 use diffle::lsp::pool::{LspPool, PoolOptions};
 use diffle::protocol::{EnterRequest, FollowRefs, LanguageId, Side, Viewport};
 use diffle::server::hub::Hub;
@@ -127,7 +126,7 @@ impl TestServer {
         let config = Arc::new(UserConfigStore::open(repo.path.join("cfg").join("config.json")).await);
         let opts = SessionOptions {
             watch: false,
-            github: Github::tokenless(),
+            forge: super::tokenless(),
             context: 3,
             follow_refs: FollowRefs::Off,
             checkout,

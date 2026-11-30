@@ -3,14 +3,11 @@ use crate::common;
 
 use std::sync::Arc;
 
-use common::github::FakeGithub;
 use common::pr::{Fixture, as_git_url};
 use common::server::TestServer;
-use common::{TestRepo, git_in, revspec};
+use common::{TestRepo, git_in, revspec, tokenless};
+use diffle::forge::permalink::permalink;
 use diffle::git::GitRepo;
-use diffle::github::client::GithubClient;
-use diffle::github::hosts::{Github, GithubInstance};
-use diffle::github::permalink::permalink;
 use diffle::mode::resolve::resolve_review;
 use diffle::protocol::{EnterRequest, Permalink, PermalinkRequest, Side, Snapshot};
 use diffle::snapshotter::Snapshotter;
@@ -18,7 +15,7 @@ use diffle::snapshotter::Snapshotter;
 async fn link(repo: &GitRepo, snap: &Snapshot, path: &str, side: Side, lines: (i64, i64)) -> Permalink {
     let req =
         PermalinkRequest { version: snap.version, path: path.into(), side, start_line: lines.0, end_line: lines.1 };
-    permalink(repo, snap, &Github::tokenless().instance, &req).await.unwrap()
+    permalink(repo, snap, tokenless().as_ref(), &req).await.unwrap()
 }
 
 /// Whether (old, new) have a link, read without a token.
@@ -112,7 +109,7 @@ async fn says_why_there_is_no_link() {
         start_line: 1,
         end_line: 1,
     };
-    let stale = permalink(&repo, &local, &Github::tokenless().instance, &stale).await.unwrap().reason.unwrap();
+    let stale = permalink(&repo, &local, tokenless().as_ref(), &stale).await.unwrap().reason.unwrap();
     let reasons = [stale, why(&local).await, why(&working).await];
     t.git(&["remote", "set-url", "origin", "https://gitlab.com/o/r"]);
     assert_eq!(
@@ -155,13 +152,9 @@ async fn publishes_nothing_without_a_github_origin_or_from_another_remote() {
     assert_eq!(sides(&repo, revspec(&["HEAD~1^!"])).await, (false, false));
 }
 
-fn with(client: &FakeGithub) -> Github {
-    let client = Some(Arc::new(client.clone()) as Arc<dyn GithubClient>);
-    Github { instance: GithubInstance::github_com(), client }
-}
-
 async fn pr_sides(repo: &Arc<GitRepo>, f: &Fixture) -> (bool, bool) {
-    let review = resolve_review(&EnterRequest::Pr { pr: Some("7".into()) }, repo, &with(&f.github())).await.unwrap();
+    let review =
+        resolve_review(&EnterRequest::Pr { pr: Some("7".into()) }, repo, f.github().forge().as_ref()).await.unwrap();
     let key = common::range_key(repo, &review).await;
     let snap = Snapshotter::new(repo.clone(), review, key, 1, 3, None, Default::default()).current().await.unwrap();
     let sides = published(repo, &snap).await;

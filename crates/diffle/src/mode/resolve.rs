@@ -1,7 +1,7 @@
 //! Resolving a range to Git endpoints, and a reviewer's request to a review.
 use crate::error::{Error, Result};
+use crate::forge::Forge;
 use crate::git::{GitRepo, WORKTREE};
-use crate::github::hosts::Github;
 use crate::protocol::{ComparisonBase, EnterRequest, Live, RangeView, Review};
 
 use super::revspec::{ParsedRange, ParsedRevspec, parse_range_diff, parse_revspec};
@@ -103,9 +103,9 @@ pub fn range(old: impl Into<String>, new: impl Into<String>, base: ComparisonBas
 
 /// Resolves a request that enters a review from scratch, as the CLI does. Each revision is
 /// checked now, so invalid input fails before anything is served.
-pub async fn resolve_review(req: &EnterRequest, repo: &GitRepo, github: &Github) -> Result<Review> {
+pub async fn resolve_review(req: &EnterRequest, repo: &GitRepo, forge: &dyn Forge) -> Result<Review> {
     let parsed = match req {
-        EnterRequest::Pr { pr } => return super::pr::resolve_pr(pr.as_deref(), repo, github).await,
+        EnterRequest::Pr { pr } => return super::pr::resolve_pr(pr.as_deref(), repo, forge).await,
         EnterRequest::RangeDiff { args } => return range_diff_review(repo, parse_range_diff(args)?).await,
         EnterRequest::Working => return Ok(range("HEAD", WORKTREE, ComparisonBase::Direct)),
         EnterRequest::Revspec { args } => parse_revspec(args)?,

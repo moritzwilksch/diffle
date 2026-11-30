@@ -1,4 +1,5 @@
-//! Every GitHub request diffle makes: GraphQL over HTTPS, with a token from the environment or `gh`.
+//! The transport under every GitHub request diffle makes: GraphQL over HTTPS, with a token from the
+//! environment or `gh`.
 use std::time::Duration;
 
 use futures::future::BoxFuture;
@@ -8,7 +9,7 @@ use octocrab::service::middleware::reqwest_connector::ReqwestConnector;
 use reqwest::header::HeaderValue;
 use serde_json::{Value, json};
 
-use crate::error::GithubError;
+use crate::error::ForgeError;
 
 /// The environment variables holding a token for `host`, in the order diffle reads them. gh's own
 /// split: GitHub Enterprise Server tokens live apart from github.com and GHE.com ones.
@@ -57,14 +58,14 @@ async fn gh_auth_token(host: &str) -> Option<String> {
 }
 
 /// The transport the rest of the server knows: one GraphQL request, answered by its `data` or a
-/// `GithubError` carrying GitHub's own message. Tests answer queries by shape instead.
+/// `ForgeError` carrying GitHub's own message. Tests answer queries by shape instead.
 pub trait GithubClient: Send + Sync {
     fn graphql(
         &self,
         query: &str,
         variables: Value,
         timeout: Option<Duration>,
-    ) -> BoxFuture<'_, Result<Value, GithubError>>;
+    ) -> BoxFuture<'_, Result<Value, ForgeError>>;
 }
 
 /// The real client: octocrab over reqwest, which reads `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY`
@@ -75,9 +76,9 @@ pub struct HttpClient {
 
 impl HttpClient {
     /// A client for the REST root `base_url` (see `api_base_url`); GraphQL sits beside it.
-    pub fn new(token: String, base_url: &str) -> Result<Self, GithubError> {
+    pub fn new(token: String, base_url: &str) -> Result<Self, ForgeError> {
         let fail = |e: &dyn std::fmt::Display| {
-            GithubError::new(format!("cannot set up the GitHub client: {}", first_line(&e.to_string())), 400)
+            ForgeError::new(format!("cannot set up the GitHub client: {}", first_line(&e.to_string())), 400)
         };
         let root: http::Uri = graphql_root(base_url).parse().map_err(|e| fail(&e))?;
         let mut auth = HeaderValue::try_from(format!("Bearer {token}")).map_err(|e| fail(&e))?;
@@ -108,7 +109,7 @@ impl GithubClient for HttpClient {
         query: &str,
         variables: Value,
         timeout: Option<Duration>,
-    ) -> BoxFuture<'_, Result<Value, GithubError>> {
+    ) -> BoxFuture<'_, Result<Value, ForgeError>> {
         let body = json!({ "query": query, "variables": variables });
         Box::pin(async move {
             // The raw body: octocrab's own `graphql` drops the error `type` that tells 409 from 502.
@@ -116,7 +117,7 @@ impl GithubClient for HttpClient {
             let answer = match timeout {
                 Some(t) => tokio::time::timeout(t, request)
                     .await
-                    .map_err(|_| GithubError::new(format!("GitHub did not answer within {}ms", t.as_millis()), 502))?,
+                    .map_err(|_| ForgeError::new(format!("GitHub did not answer within {}ms", t.as_millis()), 502))?,
                 None => request.await,
             };
             graphql_result(answer.map_err(request_error)?)
@@ -125,28 +126,28 @@ impl GithubClient for HttpClient {
 }
 
 /// A rejected token or a missing resource is the user's to fix (409); anything else is GitHub's (502).
-fn request_error(e: octocrab::Error) -> GithubError {
+fn request_error(e: octocrab::Error) -> ForgeError {
     let octocrab::Error::GitHub { source, .. } = e else {
-        return GithubError::new(format!("cannot reach GitHub: {}", first_line(&e.to_string())), 502);
+        return ForgeError::new(format!("cannot reach GitHub: {}", first_line(&e.to_string())), 502);
     };
     let (status, detail) = (source.status_code.as_u16(), first_line(&source.message));
     match status {
-        401 => GithubError::conflict(format!("GitHub rejected the token (401): {detail}")),
-        403 | 404 => GithubError::conflict(format!("GitHub {status}: {detail}")),
-        _ => GithubError::new(format!("GitHub {status}: {detail}"), 502),
+        401 => ForgeError::conflict(format!("GitHub rejected the token (401): {detail}")),
+        403 | 404 => ForgeError::conflict(format!("GitHub {status}: {detail}")),
+        _ => ForgeError::new(format!("GitHub {status}: {detail}"), 502),
     }
 }
 
 /// `data`, unless GitHub listed errors. Errors that are all NOT_FOUND or FORBIDDEN are the user's to
 /// fix (409); others mean GitHub refused the content (502).
-pub fn graphql_result(body: Value) -> Result<Value, GithubError> {
+pub fn graphql_result(body: Value) -> Result<Value, ForgeError> {
     let errors = body.get("errors").and_then(Value::as_array).filter(|e| !e.is_empty());
     if let Some(errors) = errors {
         let detail: Vec<&str> =
             errors.iter().map(|e| e.get("message").and_then(Value::as_str).unwrap_or("unknown error")).collect();
         let fixable =
             errors.iter().all(|e| matches!(e.get("type").and_then(Value::as_str), Some("NOT_FOUND" | "FORBIDDEN")));
-        return Err(GithubError::new(format!("GitHub: {}", detail.join("; ")), if fixable { 409 } else { 502 }));
+        return Err(ForgeError::new(format!("GitHub: {}", detail.join("; ")), if fixable { 409 } else { 502 }));
     }
     Ok(body.get("data").cloned().unwrap_or(Value::Null))
 }

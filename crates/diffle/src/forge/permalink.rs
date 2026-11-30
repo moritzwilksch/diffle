@@ -1,5 +1,5 @@
-//! Links to lines on origin's GitHub, judged from local refs only, so a lookup answers at once.
-use super::hosts::GithubInstance;
+//! Links to lines on origin's forge, judged from local refs only, so a lookup answers at once.
+use super::Forge;
 use super::pulls::origin_repository;
 use crate::error::Result;
 use crate::git::{GitRepo, WORKTREE};
@@ -12,14 +12,14 @@ use crate::protocol::{Permalink, PermalinkRequest, Review, Side, Snapshot};
 pub async fn permalink(
     repo: &GitRepo,
     snap: &Snapshot,
-    instance: &GithubInstance,
+    forge: &dyn Forge,
     req: &PermalinkRequest,
 ) -> Result<Permalink> {
     let none = |reason: &str| Ok(Permalink { url: None, reason: Some(reason.to_owned()) });
     if req.version != snap.version {
         return none("The review changed; try again");
     }
-    let Some(repository) = origin_repository(repo, instance).await? else {
+    let Some(repository) = origin_repository(repo, forge).await? else {
         return none("No GitHub origin to link to");
     };
     let sha = match req.side {
@@ -47,6 +47,6 @@ pub async fn permalink(
         (Side::Old, Some(old)) => old,
         _ => &req.path,
     };
-    let url = instance.permalink(&repository, sha, path, req.start_line, req.end_line);
+    let url = forge.permalink(&repository, sha, path, req.start_line, req.end_line);
     Ok(Permalink { url: Some(url), reason: None })
 }

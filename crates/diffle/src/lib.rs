@@ -17,6 +17,7 @@ pub mod cli;
 pub mod comments;
 pub mod concurrency;
 pub mod error;
+pub mod forge;
 pub mod generated;
 pub mod git;
 pub mod github;
