@@ -145,8 +145,8 @@ fn lsp_commands(value: Option<&Value>) -> HashMap<LanguageId, String> {
     out
 }
 
-/// `githubHosts` and `gitlabHosts`: lowercased host names; an entry without a web host is dropped,
-/// it would point nowhere.
+/// A forge's hosts map from the config file (git host → web host), lowercased; an entry without a
+/// web host is dropped, it would point nowhere.
 fn forge_hosts(value: Option<&Value>) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for (git, web) in value.and_then(Value::as_object).into_iter().flatten() {

@@ -1085,7 +1085,7 @@ export function languageOf(path: string, tree: readonly string[]): LanguageId | 
   return (ext && Object.hasOwn(LANGUAGE_BY_EXT, ext) && LANGUAGE_BY_EXT[ext]) || null;
 }
 
-/** Writable HTTP config fields; unknown keys, including CLI-only lspCommands, githubHosts and gitlabHosts, are stripped. */
+/** Writable HTTP config fields; unknown keys, including the CLI-only lspCommands and forge hosts maps, are stripped. */
 export const ConfigUpdateSchema = z.object({
   autoViewed: z.string().array().optional(),
   contextLines: z.number().int().min(0).max(10_000).optional(),

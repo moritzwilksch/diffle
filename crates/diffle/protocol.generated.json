@@ -542,7 +542,7 @@
           "$ref": "#/$defs/BlameMode"
         }
       },
-      "description": "Writable HTTP config fields; unknown keys, including CLI-only lspCommands, githubHosts and gitlabHosts, are stripped."
+      "description": "Writable HTTP config fields; unknown keys, including the CLI-only lspCommands and forge hosts maps, are stripped."
     },
     "EnterRequest": {
       "oneOf": [

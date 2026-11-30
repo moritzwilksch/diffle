@@ -8,6 +8,7 @@ use super::{Forge, PullRequest};
 use crate::error::{ForgeError, Result};
 use crate::git::GitRepo;
 
+/// A number, with or without the `#` or `!` prefix forges write it with; either works on any forge.
 static NUMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[#!]?(\d+)$").unwrap());
 
 fn bad(message: impl Into<String>) -> ForgeError {
@@ -44,7 +45,7 @@ async fn base_repository(repo: Option<&GitRepo>, forge: &dyn Forge) -> Result<St
     }
 }
 
-/// The pull request a selector names: a number, `#number` or `!number`, a url, a branch (`owner:branch` for a
+/// The pull request a selector names: a number (see `NUMBER`), a url, a branch (`owner:branch` for a
 /// fork's), or, without one, the checked-out branch's. Everything but a url is looked up in the
 /// base repository. Option-shaped selectors are refused.
 pub async fn view_pr(

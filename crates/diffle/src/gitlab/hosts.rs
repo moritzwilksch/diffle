@@ -83,7 +83,7 @@ pub fn parse_mr_url(url: &str) -> Option<(String, String, i64)> {
 }
 
 /// The GitLab a run talks to, when it talks to one: the merge request url's host, else origin's,
-/// when that is gitlab.com or a configured git or web host. Any other run is GitHub's to claim.
+/// when that is gitlab.com or a configured git or web host. Any other run is left to other forges.
 pub async fn choose_instance(
     gitlab_hosts: &HashMap<String, String>,
     repo: Option<&GitRepo>,

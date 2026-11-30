@@ -8,7 +8,7 @@ use crate::forge::pulls::view_pr;
 use crate::git::GitRepo;
 use crate::github::Github;
 use crate::gitlab::Gitlab;
-use crate::mode::resolve::remote_is;
+use crate::mode::resolve::remote_points_at;
 use crate::protocol::EnterRequest;
 use crate::protocol::UserConfig;
 
@@ -70,7 +70,7 @@ pub async fn open_review_repository_with(
     let found = view_pr(pr.as_deref(), local.as_ref(), forge.as_ref(), None).await?;
     if let Some(local) = local {
         let remotes = local.remotes().await?;
-        if remotes.iter().any(|r| remote_is(&r.url, &found.repository)) {
+        if remotes.iter().any(|r| remote_points_at(&r.url, &found.repository)) {
             return Ok(opened(local, forge, None));
         }
     }
@@ -81,7 +81,7 @@ pub async fn open_review_repository_with(
 }
 
 /// The run's one forge, from the pull request url, the remotes and the config, and its one token
-/// lookup: GitLab when the url or origin is on one, else GitHub, as before GitLab was known.
+/// lookup. Each forge's detection is asked in turn; GitHub's, which always answers, comes last.
 async fn connect_forge(
     config: &UserConfig,
     local: Option<&GitRepo>,

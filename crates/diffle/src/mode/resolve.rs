@@ -142,7 +142,7 @@ async fn range_diff_review(repo: &GitRepo, (older, newer): (ParsedRange, ParsedR
 
 /// Whether an https, scp-style or path remote url ends at `repository` (`owner/repo`, or
 /// `group/subgroup/repo`), ignoring case.
-pub fn remote_is(url: &str, repository: &str) -> bool {
+pub fn remote_points_at(url: &str, repository: &str) -> bool {
     let url = url.strip_suffix(".git").unwrap_or(url).to_lowercase();
     let repository = repository.to_lowercase();
     url == repository || [format!("/{repository}"), format!(":{repository}")].iter().any(|end| url.ends_with(end))

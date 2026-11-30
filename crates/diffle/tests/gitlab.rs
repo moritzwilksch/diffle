@@ -12,7 +12,7 @@ use diffle::forge::pulls::view_pr;
 use diffle::forge::review::{ExportInput, ReviewExporter};
 use diffle::gitlab::client::resolve_token_with;
 use diffle::gitlab::hosts::{GitlabInstance, choose_instance};
-use diffle::mode::resolve::{remote_is, resolve_review};
+use diffle::mode::resolve::{remote_points_at, resolve_review};
 use diffle::protocol::{
     CommentAnchor, CommentMessage, CommentThread, EnterRequest, GithubExportResponse, GithubPullRequest,
     GithubPullRequestState, Review, Side,
@@ -216,8 +216,8 @@ async fn talks_to_gitlab_when_the_merge_request_url_or_origin_is_on_one() {
 
 #[test]
 fn matches_remotes_to_nested_project_paths() {
-    assert!(remote_is("git@gitlab.com:g/sub/r.git", "G/Sub/R"));
-    assert!(remote_is("https://gitlab.com/g/sub/r", "g/sub/r"));
-    assert!(!remote_is("https://gitlab.com/other/sub/r", "g/sub/r"));
-    assert!(!remote_is("https://github.com/xo/r", "o/r"));
+    assert!(remote_points_at("git@gitlab.com:g/sub/r.git", "G/Sub/R"));
+    assert!(remote_points_at("https://gitlab.com/g/sub/r", "g/sub/r"));
+    assert!(!remote_points_at("https://gitlab.com/other/sub/r", "g/sub/r"));
+    assert!(!remote_points_at("https://github.com/xo/r", "o/r"));
 }
