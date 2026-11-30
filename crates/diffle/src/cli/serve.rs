@@ -36,7 +36,7 @@ pub async fn run(req: EnterRequest, opts: GlobalOpts) -> anyhow::Result<()> {
         None => std::env::current_dir()?,
     };
     let mut req = req;
-    let opened = open_review_repository(&mut req, &dir, &config.get().github_hosts).await?;
+    let opened = open_review_repository(&mut req, &dir, &config.get()).await?;
     let (repo, forge, token_source) = (opened.repo.clone(), opened.forge.clone(), opened.token_source.clone());
     // Dropped last: a foreign pull request's clone goes once git is done with it.
     let _clone = opened.clone;

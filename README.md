@@ -181,6 +181,14 @@ A run talks to one GitHub: the pull request URL's, else origin's, else the one a
 remotes share. The token then comes from `GITHUB_ENTERPRISE_TOKEN`, `GH_ENTERPRISE_TOKEN`, or
 `gh auth login --hostname <host>`.
 
+### GitLab
+
+When the merge request URL or origin is on GitLab, `diffle pr` opens merge requests (`7`, `!7`, a
+URL, or a branch) and the same icon adds threads as your draft notes, which you submit on GitLab.
+The token comes from `GITLAB_TOKEN`, then `GITLAB_ACCESS_TOKEN`, then a signed-in
+[`glab`](https://gitlab.com/gitlab-org/cli). gitlab.com needs no setup; add a self-managed
+instance to `gitlabHosts`, shaped like `githubHosts`.
+
 ## Jump to definitions
 
 diffle starts a language server for each language in the diff, if it finds one on `PATH`:

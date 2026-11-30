@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use crate::persist::{user_config_dir, write_file_atomic};
 use crate::protocol::{BlameMode, FollowRefs, LanguageId, UserConfig, language_ids};
 
-/// Every field optional: what `set` merges in (routes' ConfigUpdate plus CLI-only lspCommands/githubHosts).
+/// Every field optional: what `set` merges in (routes' ConfigUpdate plus CLI-only lspCommands and forge hosts).
 #[derive(Default, Clone, Debug)]
 pub struct UserConfigPatch {
     pub auto_viewed: Option<Vec<String>>,
@@ -28,6 +28,7 @@ impl Default for UserConfig {
             blame: BlameMode::Inline,
             lsp_commands: HashMap::new(),
             github_hosts: HashMap::new(),
+            gitlab_hosts: HashMap::new(),
         }
     }
 }
@@ -121,7 +122,8 @@ fn normalize(value: &Value) -> UserConfig {
         line_wrap,
         blame,
         lsp_commands: lsp_commands(c.get("lspCommands")),
-        github_hosts: github_hosts(c.get("githubHosts")),
+        github_hosts: forge_hosts(c.get("githubHosts")),
+        gitlab_hosts: forge_hosts(c.get("gitlabHosts")),
     }
 }
 
@@ -143,8 +145,9 @@ fn lsp_commands(value: Option<&Value>) -> HashMap<LanguageId, String> {
     out
 }
 
-/// Lowercased host names; an entry without a web host is dropped, it would point nowhere.
-fn github_hosts(value: Option<&Value>) -> HashMap<String, String> {
+/// `githubHosts` and `gitlabHosts`: lowercased host names; an entry without a web host is dropped,
+/// it would point nowhere.
+fn forge_hosts(value: Option<&Value>) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for (git, web) in value.and_then(Value::as_object).into_iter().flatten() {
         let host = git.trim().to_lowercase();

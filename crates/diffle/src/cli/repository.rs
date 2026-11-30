@@ -7,9 +7,10 @@ use crate::forge::Forge;
 use crate::forge::pulls::view_pr;
 use crate::git::GitRepo;
 use crate::github::Github;
-use crate::github::hosts::choose_instance;
-use crate::mode::resolve::remote_slug;
+use crate::gitlab::Gitlab;
+use crate::mode::resolve::remote_is;
 use crate::protocol::EnterRequest;
+use crate::protocol::UserConfig;
 
 pub struct Opened {
     pub repo: Arc<GitRepo>,
@@ -28,17 +29,12 @@ fn is_url(selector: &str) -> bool {
 /// Opens what `req` reviews from `cwd`. Foreign pull requests live in a disposable clone, never in
 /// the caller's object database; `req` then names the pull request by url, so a numberless or
 /// branch selector stays tied to it.
-pub async fn open_review_repository(
-    req: &mut EnterRequest,
-    cwd: &Path,
-    github_hosts: &std::collections::HashMap<String, String>,
-) -> Result<Opened> {
+pub async fn open_review_repository(req: &mut EnterRequest, cwd: &Path, config: &UserConfig) -> Result<Opened> {
     let selector = match &*req {
         EnterRequest::Pr { pr } => pr.clone(),
         _ => None,
     };
-    open_review_repository_with(req, cwd, async |local| connect_forge(github_hosts, local, selector.as_deref()).await)
-        .await
+    open_review_repository_with(req, cwd, async |local| connect_forge(config, local, selector.as_deref()).await).await
 }
 
 /// `open_review_repository`, finding the run's forge through `connect` from the local repository,
@@ -74,7 +70,7 @@ pub async fn open_review_repository_with(
     let found = view_pr(pr.as_deref(), local.as_ref(), forge.as_ref(), None).await?;
     if let Some(local) = local {
         let remotes = local.remotes().await?;
-        if remotes.iter().any(|r| remote_slug(&r.url) == found.repository.to_lowercase()) {
+        if remotes.iter().any(|r| remote_is(&r.url, &found.repository)) {
             return Ok(opened(local, forge, None));
         }
     }
@@ -85,13 +81,17 @@ pub async fn open_review_repository_with(
 }
 
 /// The run's one forge, from the pull request url, the remotes and the config, and its one token
-/// lookup. Only GitHub, for now.
+/// lookup: GitLab when the url or origin is on one, else GitHub, as before GitLab was known.
 async fn connect_forge(
-    github_hosts: &std::collections::HashMap<String, String>,
+    config: &UserConfig,
     local: Option<&GitRepo>,
     selector: Option<&str>,
 ) -> Result<(Arc<dyn Forge>, Option<String>)> {
-    let instance = choose_instance(github_hosts, local, selector).await;
+    if let Some(instance) = crate::gitlab::hosts::choose_instance(&config.gitlab_hosts, local, selector).await {
+        let (gitlab, source) = Gitlab::connect(instance).await?;
+        return Ok((Arc::new(gitlab), source));
+    }
+    let instance = crate::github::hosts::choose_instance(&config.github_hosts, local, selector).await;
     let (github, source) = Github::connect(instance).await?;
     Ok((Arc::new(github), source))
 }

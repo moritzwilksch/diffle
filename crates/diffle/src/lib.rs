@@ -21,6 +21,7 @@ pub mod forge;
 pub mod generated;
 pub mod git;
 pub mod github;
+pub mod gitlab;
 pub mod graph;
 pub mod highlight;
 pub mod iterations;

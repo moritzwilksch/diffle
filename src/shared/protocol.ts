@@ -660,6 +660,12 @@ export const UserConfigSchema = z.object({
    * config file.
    */
   githubHosts: z.record(z.string(), z.string()),
+  /**
+   * Self-managed GitLab hosts, the same shape as `githubHosts`: the host in remote urls → the host
+   * serving the web UI and API. gitlab.com needs no entry. Read-only over HTTP; set by editing the
+   * config file.
+   */
+  gitlabHosts: z.record(z.string(), z.string()),
 });
 export type UserConfig = z.infer<typeof UserConfigSchema>;
 
@@ -671,6 +677,7 @@ export const DEFAULT_USER_CONFIG: UserConfig = {
   blame: 'inline',
   lspCommands: {},
   githubHosts: {},
+  gitlabHosts: {},
 };
 
 /** A point in a new-side file. LSP semantics: the column counts UTF-16 units, like a JS string index. */
@@ -1078,7 +1085,7 @@ export function languageOf(path: string, tree: readonly string[]): LanguageId | 
   return (ext && Object.hasOwn(LANGUAGE_BY_EXT, ext) && LANGUAGE_BY_EXT[ext]) || null;
 }
 
-/** Writable HTTP config fields; unknown keys, including CLI-only lspCommands and githubHosts, are stripped. */
+/** Writable HTTP config fields; unknown keys, including CLI-only lspCommands, githubHosts and gitlabHosts, are stripped. */
 export const ConfigUpdateSchema = z.object({
   autoViewed: z.string().array().optional(),
   contextLines: z.number().int().min(0).max(10_000).optional(),

@@ -71,6 +71,7 @@ const api = {
     blame: 'inline',
     lspCommands: { python: 'pyrefly lsp' },
     githubHosts: {},
+    gitlabHosts: {},
   })),
   lspStatus: vi.fn(async (): Promise<LspStatus> => LSP_OFF),
   lspLog: vi.fn(async (): Promise<LspLogResponse> => ({ entries: [] })),
@@ -833,6 +834,7 @@ describe('client transitions', () => {
         blame: 'inline',
         lspCommands: {},
         githubHosts: {},
+        gitlabHosts: {},
       },
       lsp: LSP_OFF,
     });
@@ -846,6 +848,7 @@ describe('client transitions', () => {
       blame: 'inline',
       lspCommands: {},
       githubHosts: {},
+      gitlabHosts: {},
     });
     api.lspStatus.mockResolvedValueOnce(lspStatus('ready'));
     const boot = useStore.getState().boot();
@@ -1942,6 +1945,7 @@ describe('request ownership', () => {
       blame: 'inline',
       lspCommands: {},
       githubHosts: {},
+      gitlabHosts: {},
     });
     const load = deferred<UserConfig>();
     const save = deferred<UserConfig>();

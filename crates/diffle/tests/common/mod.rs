@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 pub mod cli;
 pub mod github;
+pub mod gitlab;
 #[cfg(unix)]
 pub mod lsp;
 pub mod pr;

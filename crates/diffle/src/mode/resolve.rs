@@ -140,9 +140,10 @@ async fn range_diff_review(repo: &GitRepo, (older, newer): (ParsedRange, ParsedR
     })
 }
 
-/// `<owner>/<repo>`, lowercased, from an https or scp-style remote url.
-pub fn remote_slug(url: &str) -> String {
-    let lower = url.strip_suffix(".git").unwrap_or(url).to_lowercase();
-    let parts: Vec<&str> = lower.split(['/', ':']).collect();
-    parts[parts.len().saturating_sub(2)..].join("/")
+/// Whether an https, scp-style or path remote url ends at `repository` (`owner/repo`, or
+/// `group/subgroup/repo`), ignoring case.
+pub fn remote_is(url: &str, repository: &str) -> bool {
+    let url = url.strip_suffix(".git").unwrap_or(url).to_lowercase();
+    let repository = repository.to_lowercase();
+    url == repository || [format!("/{repository}"), format!(":{repository}")].iter().any(|end| url.ends_with(end))
 }

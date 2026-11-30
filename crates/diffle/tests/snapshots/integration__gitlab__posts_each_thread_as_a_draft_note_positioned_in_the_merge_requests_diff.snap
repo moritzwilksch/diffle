@@ -1,0 +1,84 @@
+---
+source: crates/diffle/tests/gitlab.rs
+expression: payload
+---
+{
+  "notes": [
+    {
+      "note": "Split this file.\n\n<!-- diffle-thread:file -->",
+      "position": {
+        "base_sha": "base",
+        "head_sha": "head",
+        "new_path": "a.rs",
+        "old_path": "a.rs",
+        "position_type": "file",
+        "start_sha": "base"
+      }
+    },
+    {
+      "note": "Name both.\n\n<!-- diffle-thread:added -->",
+      "position": {
+        "base_sha": "base",
+        "head_sha": "head",
+        "line_range": {
+          "end": {
+            "line_code": "0973b0b779533bb9fb584987e16ebcddbfe706f1_4_4",
+            "new_line": 4,
+            "type": "new"
+          },
+          "start": {
+            "line_code": "0973b0b779533bb9fb584987e16ebcddbfe706f1_4_3",
+            "new_line": 3,
+            "type": "new"
+          }
+        },
+        "new_line": 4,
+        "new_path": "a.rs",
+        "old_path": "a.rs",
+        "position_type": "text",
+        "start_sha": "base"
+      }
+    },
+    {
+      "note": "Why drop this?\n\n<!-- diffle-thread:removed -->",
+      "position": {
+        "base_sha": "base",
+        "head_sha": "head",
+        "new_path": "a.rs",
+        "old_line": 3,
+        "old_path": "a.rs",
+        "position_type": "text",
+        "start_sha": "base"
+      }
+    },
+    {
+      "note": "Outside the hunks.\n\n<!-- diffle-thread:between -->",
+      "position": {
+        "base_sha": "base",
+        "head_sha": "head",
+        "new_line": 10,
+        "new_path": "a.rs",
+        "old_line": 9,
+        "old_path": "a.rs",
+        "position_type": "text",
+        "start_sha": "base"
+      }
+    }
+  ],
+  "requests": [
+    "GET projects/g%2Fsub%2Fr/merge_requests/7/draft_notes?per_page=100&page=1",
+    "GET projects/g%2Fsub%2Fr/merge_requests/7",
+    "GET projects/g%2Fsub%2Fr/merge_requests/7/diffs?per_page=100&page=1",
+    "POST projects/g%2Fsub%2Fr/merge_requests/7/draft_notes",
+    "POST projects/g%2Fsub%2Fr/merge_requests/7/draft_notes",
+    "POST projects/g%2Fsub%2Fr/merge_requests/7/draft_notes",
+    "POST projects/g%2Fsub%2Fr/merge_requests/7/draft_notes"
+  ],
+  "result": {
+    "posted": 4,
+    "review": "created",
+    "skipped": [],
+    "updated": 0,
+    "url": "https://gitlab.com/g/sub/r/-/merge_requests/7"
+  }
+}

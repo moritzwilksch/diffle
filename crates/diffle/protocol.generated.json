@@ -542,7 +542,7 @@
           "$ref": "#/$defs/BlameMode"
         }
       },
-      "description": "Writable HTTP config fields; unknown keys, including CLI-only lspCommands and githubHosts, are stripped."
+      "description": "Writable HTTP config fields; unknown keys, including CLI-only lspCommands, githubHosts and gitlabHosts, are stripped."
     },
     "EnterRequest": {
       "oneOf": [
@@ -5156,6 +5156,16 @@
             "type": "string"
           },
           "description": "GitHub Enterprise hosts: the host in remote urls → the host serving the web UI and API, the\nsame one for most. github.com needs no entry. Read-only over HTTP; set by editing the\nconfig file."
+        },
+        "gitlabHosts": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Self-managed GitLab hosts, the same shape as `githubHosts`: the host in remote urls → the host\nserving the web UI and API. gitlab.com needs no entry. Read-only over HTTP; set by editing the\nconfig file."
         }
       },
       "required": [
@@ -5165,7 +5175,8 @@
         "lineWrap",
         "blame",
         "lspCommands",
-        "githubHosts"
+        "githubHosts",
+        "gitlabHosts"
       ]
     },
     "ViewedBulkRequest": {

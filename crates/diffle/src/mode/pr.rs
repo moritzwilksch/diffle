@@ -1,5 +1,5 @@
 //! A pull request as a range, fetched into refs this run owns.
-use super::resolve::{remote_slug, resolve_range};
+use super::resolve::{remote_is, resolve_range};
 use crate::error::{Error, ForgeError, Result};
 use crate::forge::pulls::view_pr;
 use crate::forge::{Forge, PullRequest};
@@ -39,9 +39,8 @@ pub async fn resolve_pr(selector: Option<&str>, repo: &GitRepo, forge: &dyn Forg
 /// points at it.
 /// Foreign repositories are opened in a clone by the CLI instead.
 async fn fetch_source(repo: &GitRepo, pr: &PullRequest) -> Result<String> {
-    let slug = pr.repository.to_lowercase();
     let remotes = repo.remotes().await?;
-    match remotes.into_iter().find(|r| remote_slug(&r.url) == slug) {
+    match remotes.into_iter().find(|r| remote_is(&r.url, &pr.repository)) {
         Some(remote) => Ok(remote.name),
         None => Err(Error::revspec(format!("foreign repository; open it with diffle pr {}", pr.url))),
     }
