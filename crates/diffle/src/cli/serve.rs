@@ -161,11 +161,12 @@ async fn start(
     }
     crate::status!("🚀 diffle {} running at {}", dim(concat!("v", env!("CARGO_PKG_VERSION"))), cyan(&url));
     crate::status!("📂 {} {}", dim("repo"), repo.root.display());
-    let label = dim(&forge.label());
-    match token_source.filter(|_| forge.connected()) {
-        Some(source) => crate::status!("🐙 {label} {}", dim(&format!("token from {source}"))),
-        None => crate::status!("🐙 {label} {}", dim(&format!("off: no token in {}", forge.token_sources()))),
-    }
+    let (icon, name) = forge.label();
+    let status = match token_source.filter(|_| forge.connected()) {
+        Some(source) => format!("token from {source}"),
+        None => format!("off: no token in {}", forge.token_sources()),
+    };
+    crate::status!("{icon} {} {}", dim(&name), dim(&status));
 
     let snap = session.start(review).await?;
     timing.mark("snapshot");

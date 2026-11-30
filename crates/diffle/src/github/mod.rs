@@ -59,9 +59,9 @@ impl Forge for Github {
         &self.instance.host
     }
 
-    fn label(&self) -> String {
+    fn label(&self) -> (&'static str, String) {
         let host = &self.instance.host;
-        if host == "github.com" { "github".to_owned() } else { format!("github {host}") }
+        ("🐙", if host == "github.com" { "github".to_owned() } else { format!("github {host}") })
     }
 
     fn serves(&self, host: &str) -> bool {

@@ -83,8 +83,8 @@ pub trait Forge: Send + Sync {
     fn name(&self) -> &'static str;
     /// The web host: pull request urls, the UI, the API.
     fn host(&self) -> &str;
-    /// How the startup line names it.
-    fn label(&self) -> String;
+    /// How the startup line shows it: an emoji, and a short name.
+    fn label(&self) -> (&'static str, String);
     /// Whether remote urls on `host` (lowercased) point at this forge.
     fn serves(&self, host: &str) -> bool;
     /// The repository path of a configured HTTPS, SSH, or scp-style remote url on this forge.
