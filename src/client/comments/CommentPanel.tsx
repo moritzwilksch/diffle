@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { rangeKey, type CommentThread } from '@/shared/protocol.js';
 import { api } from '@/client/api.js';
 import { copyText, useCopied } from '@/client/clipboard.js';
-import { commentsOff, exportLabel, type ExportOutcome, visibleThreads } from '@/client/model.js';
+import { commentsOff, exportLabel, type ExportOutcome, forgeName, visibleThreads } from '@/client/model.js';
 import { useStore } from '@/client/store.js';
 import { useViews } from '@/client/views/state.js';
 import { FilePath } from '@/client/FilePath.js';
@@ -40,8 +40,9 @@ export function CommentPanel({
   const deleteStaleThreads = useStore((s) => s.deleteStaleThreads);
   const focusThread = useStore((s) => s.focusThread);
   const report = useStore((s) => s.report);
-  const exportToGithub = useStore((s) => s.exportToGithub);
-  const canExport = useStore((s) => s.github.data?.reason === null);
+  const exportReview = useStore((s) => s.exportReview);
+  const canExport = useStore((s) => s.forge.data?.reason === null);
+  const forge = useStore((s) => forgeName(s.forge.data));
   const copiedAll = useStore((s) => s.copiedAll);
   const snapshot = useStore((s) => s.snapshot);
   const off = snapshot ? commentsOff(snapshot.review) : null;
@@ -55,7 +56,7 @@ export function CommentPanel({
   }, [posted]);
   const post = useConfirm(() => {
     setPosting(true);
-    void exportToGithub()
+    void exportReview()
       .then(setPosted)
       .finally(() => setPosting(false));
   });
@@ -124,12 +125,12 @@ export function CommentPanel({
             title={
               post.armed
                 ? 'Click again to add all open threads to the pending review'
-                : 'Add all open threads to a pending review on the GitHub pull request; you submit it on GitHub'
+                : `Add all open threads to a pending review on the ${forge} pull request; you submit it on ${forge}`
             }
             aria-label={
               post.armed
                 ? 'Add all open threads to the pending review? Click again to confirm'
-                : 'Add all open threads to a pending review on the GitHub pull request'
+                : `Add all open threads to a pending review on the ${forge} pull request`
             }
             onClick={post.fire}
           >

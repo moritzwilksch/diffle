@@ -13,8 +13,8 @@ use diffle::forge::review::{ExportInput, ReviewExporter};
 use diffle::gitlab::hosts::{GitlabInstance, choose_instance};
 use diffle::mode::resolve::{remote_points_at, resolve_review};
 use diffle::protocol::{
-    CommentAnchor, CommentMessage, CommentThread, EnterRequest, GithubExportResponse, GithubPullRequest,
-    GithubPullRequestState, Review, Side,
+    CommentAnchor, CommentMessage, CommentThread, EnterRequest, ForgeExportResponse, ForgePullRequest,
+    ForgePullRequestState, Review, Side,
 };
 use serde_json::{Value, json};
 
@@ -114,13 +114,13 @@ fn drafts(head: &'static str, notes: Value) -> FakeGitlab {
     })
 }
 
-async fn export(gitlab: &FakeGitlab, threads: Vec<CommentThread>) -> Result<GithubExportResponse, ForgeError> {
-    let pull_request = GithubPullRequest {
+async fn export(gitlab: &FakeGitlab, threads: Vec<CommentThread>) -> Result<ForgeExportResponse, ForgeError> {
+    let pull_request = ForgePullRequest {
         repository: "g/sub/r".into(),
         number: 7,
         url: MR_URL.into(),
         title: "Improve feature".into(),
-        state: GithubPullRequestState::Open,
+        state: ForgePullRequestState::Open,
         is_draft: false,
     };
     let input = ExportInput { new_sha: "head".into(), pull_request, threads, thread_ids: None, forge: gitlab.forge() };

@@ -10,8 +10,8 @@ use diffle::forge::Forge;
 use diffle::forge::review::{ExportInput, ReviewExporter, build_review, format_body};
 use diffle::github::Github;
 use diffle::protocol::{
-    CommentAnchor, CommentAuthor, CommentMessage, CommentThread, GithubExportResponse, GithubPullRequest,
-    GithubPullRequestState, Side, TourCommentTag, TourPart, TourTarget,
+    CommentAnchor, CommentAuthor, CommentMessage, CommentThread, ForgeExportResponse, ForgePullRequest,
+    ForgePullRequestState, Side, TourCommentTag, TourPart, TourTarget,
 };
 use serde_json::{Value, json};
 
@@ -307,13 +307,13 @@ where
     })
 }
 
-fn pull_request() -> GithubPullRequest {
-    GithubPullRequest {
+fn pull_request() -> ForgePullRequest {
+    ForgePullRequest {
         repository: "o/r".into(),
         number: 7,
         url: PR_URL.into(),
         title: "Review".into(),
-        state: GithubPullRequestState::Open,
+        state: ForgePullRequestState::Open,
         is_draft: false,
     }
 }
@@ -324,7 +324,7 @@ async fn export_on(
     threads: Vec<CommentThread>,
     thread_ids: Option<Vec<String>>,
     new_sha: &str,
-) -> Result<GithubExportResponse, ForgeError> {
+) -> Result<ForgeExportResponse, ForgeError> {
     let input = ExportInput {
         new_sha: new_sha.into(),
         pull_request: pull_request(),
@@ -338,7 +338,7 @@ async fn export_on(
     })
 }
 
-async fn export(github: &FakeGithub, threads: Vec<CommentThread>) -> Result<GithubExportResponse, ForgeError> {
+async fn export(github: &FakeGithub, threads: Vec<CommentThread>) -> Result<ForgeExportResponse, ForgeError> {
     export_on(&ReviewExporter::default(), github, threads, None, &head()).await
 }
 
@@ -350,7 +350,7 @@ fn inputs(calls: &[Call]) -> Vec<Value> {
     calls.iter().map(|c| c.variables["input"].clone()).collect()
 }
 
-fn result(r: &GithubExportResponse) -> Value {
+fn result(r: &ForgeExportResponse) -> Value {
     json_of(r)
 }
 

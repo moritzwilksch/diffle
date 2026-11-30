@@ -6,8 +6,8 @@ use super::{Anchor, DraftComment, Forge, Lines, ReviewComment};
 use crate::comments::anchor::compare_threads;
 use crate::error::{ForgeError, Result};
 use crate::protocol::{
-    CommentAnchor, CommentMessage, CommentThread, GithubExportResponse, GithubExportResponseReview,
-    GithubExportResponseSkippedItem, GithubPullRequest,
+    CommentAnchor, CommentMessage, CommentThread, ForgeExportResponse, ForgeExportResponseReview,
+    ForgeExportResponseSkippedItem, ForgePullRequest,
 };
 
 pub struct BuiltReview {
@@ -15,11 +15,11 @@ pub struct BuiltReview {
     pub comments: Vec<ReviewComment>,
     /// The thread each `comments[i]` came from, so a per-comment outcome can name its thread.
     pub ids: Vec<String>,
-    pub skipped: Vec<GithubExportResponseSkippedItem>,
+    pub skipped: Vec<ForgeExportResponseSkippedItem>,
 }
 
-fn skip(id: &str, reason: &str) -> GithubExportResponseSkippedItem {
-    GithubExportResponseSkippedItem { id: id.to_owned(), reason: reason.to_owned() }
+fn skip(id: &str, reason: &str) -> ForgeExportResponseSkippedItem {
+    ForgeExportResponseSkippedItem { id: id.to_owned(), reason: reason.to_owned() }
 }
 
 /// Threads → the comments of one draft review, one per thread. Stale threads are skipped: their
@@ -83,7 +83,7 @@ fn thread_marker(id: &str) -> String {
     format!("<!-- diffle-thread:{encoded} -->")
 }
 
-fn describe(skipped: &[GithubExportResponseSkippedItem]) -> String {
+fn describe(skipped: &[ForgeExportResponseSkippedItem]) -> String {
     let mut counts: Vec<(&str, usize)> = Vec::new();
     for s in skipped {
         match counts.iter_mut().find(|(reason, _)| *reason == s.reason) {
@@ -101,10 +101,10 @@ fn describe(skipped: &[GithubExportResponseSkippedItem]) -> String {
 pub async fn export_review(
     forge: &dyn Forge,
     new_sha: &str,
-    pr: &GithubPullRequest,
+    pr: &ForgePullRequest,
     threads: &[CommentThread],
     thread_ids: Option<&[String]>,
-) -> Result<GithubExportResponse, ForgeError> {
+) -> Result<ForgeExportResponse, ForgeError> {
     if new_sha == "worktree" {
         return Err(ForgeError::conflict(format!("{} cannot anchor comments to the worktree", forge.name())));
     }
@@ -123,11 +123,11 @@ pub async fn export_review(
     let draft = forge.draft(&pr.repository, pr.number).await?;
     if draft.review_id.is_none() {
         forge.create_draft(&draft, new_sha, &comments).await?;
-        let response = GithubExportResponse {
+        let response = ForgeExportResponse {
             url: pr.url.clone(),
             posted: comments.len() as i64,
             updated: 0,
-            review: GithubExportResponseReview::Created,
+            review: ForgeExportResponseReview::Created,
             skipped,
         };
         return Ok(response);
@@ -169,11 +169,11 @@ pub async fn export_review(
         forge.add_draft_comment(&draft, c).await.map_err(|e| partial(updated, posted, e))?;
         posted += 1;
     }
-    Ok(GithubExportResponse {
+    Ok(ForgeExportResponse {
         url: pr.url.clone(),
         posted,
         updated,
-        review: GithubExportResponseReview::Existing,
+        review: ForgeExportResponseReview::Existing,
         skipped,
     })
 }
@@ -181,7 +181,7 @@ pub async fn export_review(
 /// What one export works on, gathered fresh inside the export queue.
 pub struct ExportInput {
     pub new_sha: String,
-    pub pull_request: GithubPullRequest,
+    pub pull_request: ForgePullRequest,
     pub threads: Vec<CommentThread>,
     pub thread_ids: Option<Vec<String>>,
     pub forge: Arc<dyn Forge>,
@@ -195,7 +195,7 @@ pub struct ReviewExporter {
 
 impl ReviewExporter {
     /// Runs `prepare`, then the export, after every earlier export settled; a failure blocks no later one.
-    pub async fn export<Fut>(&self, prepare: impl FnOnce() -> Fut) -> Result<GithubExportResponse>
+    pub async fn export<Fut>(&self, prepare: impl FnOnce() -> Fut) -> Result<ForgeExportResponse>
     where
         Fut: Future<Output = Result<ExportInput>>,
     {

@@ -5,7 +5,7 @@ use super::pulls::{origin_repository, view_pr};
 use super::{Forge, PullRequest};
 use crate::error::{Error, Result};
 use crate::git::{GitRepo, WORKTREE};
-use crate::protocol::{GithubMetadata, GithubPullRequest, GithubPullRequestState, Review, Snapshot};
+use crate::protocol::{ForgeMetadata, ForgePullRequest, ForgePullRequestState, Review, Snapshot};
 
 const LOOKUP_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -17,11 +17,12 @@ pub async fn discover_pull_request(
     snap: &Snapshot,
     forge: &dyn Forge,
     pr_url: Option<&str>,
-) -> Result<GithubMetadata> {
+) -> Result<ForgeMetadata> {
     let repository = origin_repository(repo, forge).await?;
     let repository_url = repository.as_deref().map(|r| forge.repository_url(r));
-    let metadata = |pull_request: Option<GithubPullRequest>, reason: Option<String>| GithubMetadata {
+    let metadata = |pull_request: Option<ForgePullRequest>, reason: Option<String>| ForgeMetadata {
         version: snap.version,
+        forge: forge.name().to_owned(),
         repository: repository.clone(),
         repository_url: repository_url.clone(),
         pull_request,
@@ -40,7 +41,7 @@ pub async fn discover_pull_request(
         Err(Error::Forge(e)) => return Ok(metadata(None, Some(format!("Lookup failed: {}", e.message)))),
         Err(e) => return Err(e),
     };
-    let reason = if pr.state != GithubPullRequestState::Open {
+    let reason = if pr.state != ForgePullRequestState::Open {
         Some("The pull request is not open".to_owned())
     } else if snap.old_sha == WORKTREE || snap.new_sha == WORKTREE {
         Some(format!("{} cannot anchor comments to the worktree", forge.name()))
@@ -84,8 +85,8 @@ async fn matching_pr(repo: &GitRepo, snap: &Snapshot, forge: &dyn Forge) -> Resu
     })
 }
 
-pub fn summary(pr: &PullRequest) -> GithubPullRequest {
-    GithubPullRequest {
+pub fn summary(pr: &PullRequest) -> ForgePullRequest {
+    ForgePullRequest {
         repository: pr.repository.clone(),
         number: pr.number,
         url: pr.url.clone(),

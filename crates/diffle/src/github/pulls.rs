@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use super::client::GithubClient;
 use crate::error::ForgeError;
 use crate::forge::PullRequest;
-use crate::protocol::GithubPullRequestState;
+use crate::protocol::ForgePullRequestState;
 
 const PR_FIELDS: &str =
     "number url title state isDraft baseRefOid baseRefName headRefName headRefOid headRepository{name owner{login}}";
@@ -68,9 +68,9 @@ fn parse_pull_request(node: &Value) -> Result<PullRequest, ForgeError> {
     let unexpected = || ForgeError::new("unexpected pull request data from GitHub", 502);
     let text = |key: &str| node.get(key).and_then(Value::as_str).map(str::to_owned).ok_or_else(unexpected);
     let state = match text("state")?.as_str() {
-        "OPEN" => GithubPullRequestState::Open,
-        "CLOSED" => GithubPullRequestState::Closed,
-        "MERGED" => GithubPullRequestState::Merged,
+        "OPEN" => ForgePullRequestState::Open,
+        "CLOSED" => ForgePullRequestState::Closed,
+        "MERGED" => ForgePullRequestState::Merged,
         _ => return Err(unexpected()),
     };
     let head_repository = match node.get("headRepository") {

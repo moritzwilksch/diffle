@@ -7,7 +7,7 @@ import {
   languageOf,
   reviewKey,
   shownIterations,
-  type GithubMetadata,
+  type ForgeMetadata,
   type ChangedFile,
   type CommentThread,
   type FileResponse,
@@ -74,6 +74,7 @@ import {
   commentsOff,
   iterationPick,
   iterationStep,
+  forgeName,
 } from './model.js';
 import { applyTheme, readTheme, storeTheme, type ThemeChoice } from './theme.js';
 import type { ViewId } from './views/state.js';
@@ -301,9 +302,9 @@ export interface FileView {
   from: { position: JumpPosition | null; activePath: string | null };
 }
 
-export type GithubState =
+export type ForgeState =
   | { status: 'idle' | 'loading'; data?: never }
-  | { status: 'ready'; data: GithubMetadata }
+  | { status: 'ready'; data: ForgeMetadata }
   | { status: 'error'; error: string; data?: never };
 
 export interface ReviewState {
@@ -334,10 +335,10 @@ export interface ReviewState {
   focusedThread: string | null;
   focusThread(threadId: string | null): void;
   closeReply(): void;
-  githubMenuOpen: boolean;
-  setGithubMenuOpen(open: boolean): void;
-  github: GithubState;
-  refreshGithub(): Promise<void>;
+  forgeMenuOpen: boolean;
+  setForgeMenuOpen(open: boolean): void;
+  forge: ForgeState;
+  refreshForge(): Promise<void>;
   modeMenuOpen: boolean;
   setModeMenuOpen(open: boolean): void;
   modePane: ModePane | null;
@@ -590,9 +591,9 @@ export interface ReviewState {
   deleteThread(id: string): Promise<void>;
   clearThreads(): Promise<void>;
   deleteStaleThreads(): Promise<void>;
-  /** Adds threads to the active PR's pending review; the human submits it on GitHub. A toast appears only when threads are skipped or the post fails. */
+  /** Adds threads to the active PR's pending review; the human submits it on the forge. A toast appears only when threads are skipped or the post fails. */
   /** Post open threads (or the given ones) to the PR; resolves to what happened, or null when the post failed. */
-  exportToGithub(threadIds?: string[]): Promise<ExportOutcome | null>;
+  exportReview(threadIds?: string[]): Promise<ExportOutcome | null>;
   /** Mark a file viewed (collapsing it) or not viewed (expanding it). The cursor and viewport stay put. */
   setViewed(path: string, viewed: boolean): Promise<void>;
   /** Mark the named changed files viewed (collapsing them) or not viewed (expanding them); explicit marks override auto-viewed globs. */
@@ -615,7 +616,7 @@ export const useStore = create<ReviewState>((set, get) => {
    * can never overwrite state from a newer transition.
    */
   let generation = 0;
-  let githubRequest = 0;
+  let forgeRequest = 0;
   const current = (g: number) => g === generation;
   /** Bumped by every symbol menu open and close, so a late syntax answer cannot open a menu the user already dismissed. */
   let menuSeq = 0;
@@ -731,7 +732,7 @@ export const useStore = create<ReviewState>((set, get) => {
       if (!current(g)) return 'superseded' as const;
       const error = errorMessage(e);
       set({ error });
-      void get().refreshGithub();
+      void get().refreshForge();
       return { error };
     } finally {
       if (owned && snap && fetching === snap.version) fetching = 0;
@@ -1119,7 +1120,7 @@ export const useStore = create<ReviewState>((set, get) => {
       // A newer snapshot resolved the refs afresh; a notice about this one, or one still being fetched, stands.
       moved: s.moved && s.moved.version < next.version ? null : s.moved,
     }));
-    void get().refreshGithub();
+    void get().refreshForge();
     if (modeChanged) {
       // Positions, matches and revealed ranges all name lines of the previous mode.
       set((s) => ({
@@ -1604,31 +1605,31 @@ export const useStore = create<ReviewState>((set, get) => {
     closeReply() {
       if (get().replyTo) set({ replyTo: null });
     },
-    githubMenuOpen: false,
-    github: { status: 'idle' },
-    setGithubMenuOpen(open) {
-      set({ githubMenuOpen: open, ...(open ? { modeMenuOpen: false } : {}) });
-      if (open) void get().refreshGithub();
+    forgeMenuOpen: false,
+    forge: { status: 'idle' },
+    setForgeMenuOpen(open) {
+      set({ forgeMenuOpen: open, ...(open ? { modeMenuOpen: false } : {}) });
+      if (open) void get().refreshForge();
     },
-    async refreshGithub() {
+    async refreshForge() {
       const snap = get().snapshot;
       if (!snap) return;
       const g = generation;
-      const request = ++githubRequest;
-      const current = () => g === generation && get().snapshot === snap && githubRequest === request;
-      set({ github: { status: 'loading' } });
+      const request = ++forgeRequest;
+      const current = () => g === generation && get().snapshot === snap && forgeRequest === request;
+      set({ forge: { status: 'loading' } });
       try {
-        const data = await api.github();
-        if (current()) set({ github: data.version === snap.version ? { status: 'ready', data } : { status: 'idle' } });
+        const data = await api.forge();
+        if (current()) set({ forge: data.version === snap.version ? { status: 'ready', data } : { status: 'idle' } });
       } catch (e) {
-        if (current()) set({ github: { status: 'error', error: errorMessage(e) } });
+        if (current()) set({ forge: { status: 'error', error: errorMessage(e) } });
       }
     },
     modeMenuOpen: false,
     modePane: null,
     modeEntry: 1,
     setModeMenuOpen(open) {
-      set({ modeMenuOpen: open, modePane: null, modeEntry: 1, ...(open ? { githubMenuOpen: false } : {}) });
+      set({ modeMenuOpen: open, modePane: null, modeEntry: 1, ...(open ? { forgeMenuOpen: false } : {}) });
     },
     highlightModeEntry(n) {
       const count = MODE_PANES.length;
@@ -2323,7 +2324,7 @@ export const useStore = create<ReviewState>((set, get) => {
       if (s.helpOpen) set({ helpOpen: false });
       else if (s.modePane) s.closeModePane();
       else if (s.modeMenuOpen) set({ modeMenuOpen: false });
-      else if (s.githubMenuOpen) set({ githubMenuOpen: false });
+      else if (s.forgeMenuOpen) set({ forgeMenuOpen: false });
       else if (s.hover) s.closeHover();
       else if (s.symbolMenu) s.closeSymbolMenu();
       // A peek is a step into the list: Esc leaves it first.
@@ -2777,14 +2778,14 @@ export const useStore = create<ReviewState>((set, get) => {
     clearThreads: () => mutateThreads('Deleting all threads', () => api.clearThreads()),
     deleteStaleThreads: () => mutateThreads('Deleting stale threads', () => api.deleteStaleThreads()),
 
-    async exportToGithub(threadIds) {
+    async exportReview(threadIds) {
       const snap = get().snapshot;
       if (!snap) return null;
       let res;
       try {
-        res = await api.exportToGithub({ threadIds });
+        res = await api.exportReview({ threadIds });
       } catch (e) {
-        report('Adding to the GitHub review', e);
+        report(`Adding to the ${forgeName(get().forge.data)} review`, e);
         return null;
       }
       // Success is shown by the button's own state; only skipped threads need a toast, and

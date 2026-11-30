@@ -1,7 +1,7 @@
 import type { CodeViewLineSelection } from '@pierre/diffs';
 import { api } from '@/client/api.js';
 import { copyText } from '@/client/clipboard.js';
-import { codeDraft, pathFromItemId, selectionRange } from '@/client/model.js';
+import { codeDraft, forgeName, pathFromItemId, selectionRange } from '@/client/model.js';
 import { useStore, type ReviewState } from '@/client/store.js';
 import type { Permalink, Snapshot } from '@/shared/protocol.js';
 
@@ -30,7 +30,8 @@ export async function draftPermalink(s: ReviewState): Promise<string | null> {
 export async function copyCursorPermalink(): Promise<void> {
   const s = useStore.getState();
   if (!s.snapshot || !s.selection) return s.flash('No line under the cursor');
-  if (s.fileView?.external) return s.flash('Only repository files have GitHub links');
+  const forge = forgeName(s.forge.data);
+  if (s.fileView?.external) return s.flash(`Only repository files have ${forge} links`);
   const link = linkTo(s, s.snapshot, pathFromItemId(s.selection.id), s.selection);
   // The clipboard takes the pending url, so the write starts while the keypress still allows it.
   const copied = copyText(link.then((l) => l.url ?? Promise.reject(new Error(l.reason ?? 'No link'))));
@@ -38,8 +39,8 @@ export async function copyCursorPermalink(): Promise<void> {
   try {
     resolved = await link;
   } catch (e) {
-    return s.report('Looking up the GitHub link', e);
+    return s.report(`Looking up the ${forge} link`, e);
   }
   if (!resolved.url) return s.flash(resolved.reason ?? 'No link');
-  s.flash((await copied) ? 'Copied GitHub link' : 'The browser blocked clipboard access');
+  s.flash((await copied) ? `Copied ${forge} link` : 'The browser blocked clipboard access');
 }

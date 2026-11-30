@@ -67,7 +67,7 @@ struct Active {
 
 type Job = BoxFuture<'static, ()>;
 type Discovery =
-    (Arc<Snapshot>, std::time::Instant, Shared<BoxFuture<'static, Result<crate::protocol::GithubMetadata>>>);
+    (Arc<Snapshot>, std::time::Instant, Shared<BoxFuture<'static, Result<crate::protocol::ForgeMetadata>>>);
 type Listener = Box<dyn Fn(&Arc<Snapshot>) + Send + Sync>;
 type Pending = Shared<BoxFuture<'static, ()>>;
 

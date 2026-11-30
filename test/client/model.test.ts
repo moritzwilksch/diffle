@@ -16,7 +16,7 @@ import {
   DEFAULT_USER_CONFIG,
   type ChangedFile,
   type CommentThread,
-  type GithubMetadata,
+  type ForgeMetadata,
   type RangeView,
   type Review,
   type Snapshot,
@@ -300,7 +300,7 @@ describe('documentTitle', () => {
   });
 
   it('names the pull request by its base repository and number, not the checkout directory', () => {
-    const github = { pullRequest: { repository: 'conda/rattler', number: 12345 } } as GithubMetadata;
+    const github = { pullRequest: { repository: 'conda/rattler', number: 12345 } } as ForgeMetadata;
     expect(documentTitle(snapshot('/tmp/diffle-pr-lTXVEf'), github)).toBe('diffle: conda/rattler #12345');
   });
 });

@@ -10,7 +10,7 @@ use crate::forge::metadata::discover_pull_request;
 use crate::forge::permalink::permalink;
 use crate::forge::review::ExportInput;
 use crate::protocol::{
-    GithubExportResponse, GithubMetadata, Permalink, PermalinkRequest, Snapshot, ThreadQuery, ThreadState,
+    ForgeExportResponse, ForgeMetadata, Permalink, PermalinkRequest, Snapshot, ThreadQuery, ThreadState,
 };
 
 /// How long one discovery answers for its snapshot before the forge is asked again.
@@ -23,7 +23,7 @@ fn changed() -> ForgeError {
 impl Session {
     /// The pull request `snap` belongs to, cached apart from snapshot construction, so callers never
     /// hold the transition queue. A failed lookup is forgotten at once.
-    pub async fn pull_request_metadata(self: &Arc<Self>, snap: &Arc<Snapshot>) -> Result<GithubMetadata> {
+    pub async fn pull_request_metadata(self: &Arc<Self>, snap: &Arc<Snapshot>) -> Result<ForgeMetadata> {
         let a = self.active()?;
         // The snapshot must be one of the active review's: a discovery answers for one comparison.
         if a.review != snap.review {
@@ -62,7 +62,7 @@ impl Session {
 
     /// Adds threads to a draft review on the matching pull request, with fresh pull request data
     /// validated against the current comparison inside the export queue. The human submits it.
-    pub async fn export_review(self: &Arc<Self>, thread_ids: Option<Vec<String>>) -> Result<GithubExportResponse> {
+    pub async fn export_review(self: &Arc<Self>, thread_ids: Option<Vec<String>>) -> Result<ForgeExportResponse> {
         self.exporter
             .export(|| async {
                 let a = self.active()?;

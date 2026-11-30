@@ -9,7 +9,7 @@ use super::hosts::parse_mr_url;
 use super::positions::DiffRefs;
 use crate::error::ForgeError;
 use crate::forge::PullRequest;
-use crate::protocol::GithubPullRequestState;
+use crate::protocol::ForgePullRequestState;
 
 /// Pages read before a listing counts as too long to read whole.
 const MAX_PAGES: usize = 10;
@@ -102,9 +102,9 @@ async fn parse(gitlab: &dyn GitlabClient, mr: &Value, timeout: Option<Duration>)
     let (_, repository, number) = parse_mr_url(&url)
         .ok_or_else(|| ForgeError::new(format!("cannot read the project from the merge request url: {url}"), 502))?;
     let state = match text(mr, "state")?.as_str() {
-        "opened" => GithubPullRequestState::Open,
-        "merged" => GithubPullRequestState::Merged,
-        "closed" | "locked" => GithubPullRequestState::Closed,
+        "opened" => ForgePullRequestState::Open,
+        "merged" => ForgePullRequestState::Merged,
+        "closed" | "locked" => ForgePullRequestState::Closed,
         _ => return Err(unexpected()),
     };
     let refs = diff_refs(mr)?;

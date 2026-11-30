@@ -274,7 +274,7 @@ export function refName(rev: string): string {
   return rev.replace(/^refs\/diffle\/[^/]+\/\d+\/(?:base|head)\//, '').replace(/^refs\/(?:heads|remotes)\//, '');
 }
 
-export const GithubPullRequestSchema = z.object({
+export const ForgePullRequestSchema = z.object({
   repository: z.string(),
   number: z.number().int(),
   url: z.string(),
@@ -282,21 +282,23 @@ export const GithubPullRequestSchema = z.object({
   state: z.enum(['OPEN', 'CLOSED', 'MERGED']),
   isDraft: z.boolean(),
 });
-export type GithubPullRequest = z.infer<typeof GithubPullRequestSchema>;
+export type ForgePullRequest = z.infer<typeof ForgePullRequestSchema>;
 
 /** Optional enrichment for a snapshot, independent of its comparison. */
-export const GithubMetadataSchema = z.object({
+export const ForgeMetadataSchema = z.object({
   /** Snapshot.version used for this lookup; the client discards results for a different snapshot version. */
   version: z.number().int(),
-  /** GitHub repository identified by the local origin URL. */
+  /** The run's forge, by its product name, as the UI shows it. */
+  forge: z.string(),
+  /** The repository on the forge that the local origin URL points at. */
   repository: z.string().nullable(),
-  /** Its page, on whichever GitHub the run talks to. */
+  /** Its page on the forge. */
   repositoryUrl: z.string().nullable(),
-  pullRequest: GithubPullRequestSchema.nullable(),
+  pullRequest: ForgePullRequestSchema.nullable(),
   /** Null when export is allowed; otherwise explains why it is blocked. */
   reason: z.string().nullable(),
 });
-export type GithubMetadata = z.infer<typeof GithubMetadataSchema>;
+export type ForgeMetadata = z.infer<typeof ForgeMetadataSchema>;
 
 /** Lines of one side of a snapshot to link to on the forge origin points at. */
 export const PermalinkRequestSchema = z.object({
@@ -510,13 +512,13 @@ export type ReplyCreate = z.infer<typeof ReplyCreateSchema>;
 export const ThreadStateSchema = z.enum(['open', 'resolved', 'all']);
 export type ThreadState = z.infer<typeof ThreadStateSchema>;
 
-/** Body of `POST /api/github/export`. Without `threadIds`, every unresolved thread of the mode. */
-export const GithubExportRequestSchema = z.object({
+/** Body of `POST /api/forge/export`. Without `threadIds`, every unresolved thread of the mode. */
+export const ForgeExportRequestSchema = z.object({
   threadIds: z.string().array().optional(),
 });
-export type GithubExportRequest = z.infer<typeof GithubExportRequestSchema>;
+export type ForgeExportRequest = z.infer<typeof ForgeExportRequestSchema>;
 
-export const GithubExportResponseSchema = z.object({
+export const ForgeExportResponseSchema = z.object({
   /** The pull request whose pending review the comments joined; the human submits the review there. */
   url: z.string(),
   /** Review comments added to the pending review. */
@@ -533,7 +535,7 @@ export const GithubExportResponseSchema = z.object({
     })
     .array(),
 });
-export type GithubExportResponse = z.infer<typeof GithubExportResponseSchema>;
+export type ForgeExportResponse = z.infer<typeof ForgeExportResponseSchema>;
 
 export const ThreadQuerySchema = z.object({
   /** Default 'open' for export, 'all' for list. */
