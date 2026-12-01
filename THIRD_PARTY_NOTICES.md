@@ -5324,7 +5324,7 @@ SOFTWARE.
 ### MIT License
 
 Used by:
-- form_urlencoded 1.2.2 (https://github.com/servo/rust-url)
+- form_urlencoded 1.2.3 (https://github.com/servo/rust-url)
 
 ```
 Copyright (c) 2013-2016 The rust-url developers
@@ -5360,7 +5360,7 @@ DEALINGS IN THE SOFTWARE.
 Used by:
 - idna 1.1.0 (https://github.com/servo/rust-url/)
 - percent-encoding 2.3.2 (https://github.com/servo/rust-url/)
-- url 2.5.8 (https://github.com/servo/rust-url)
+- url 2.5.9 (https://github.com/servo/rust-url)
 
 ```
 Copyright (c) 2013-2025 The rust-url developers
@@ -5532,9 +5532,9 @@ Used by:
 - bitflags 2.13.2 (https://github.com/bitflags/bitflags)
 - log 0.4.35 (https://github.com/rust-lang/log)
 - num-traits 0.2.19 (https://github.com/rust-num/num-traits)
-- regex-automata 0.4.18 (https://github.com/rust-lang/regex)
-- regex-syntax 0.8.11 (https://github.com/rust-lang/regex)
-- regex 1.13.1 (https://github.com/rust-lang/regex)
+- regex-automata 0.4.19 (https://github.com/rust-lang/regex)
+- regex-syntax 0.8.12 (https://github.com/rust-lang/regex)
+- regex 1.13.2 (https://github.com/rust-lang/regex)
 
 ```
 Copyright (c) 2014 The Rust Project Developers
@@ -5568,7 +5568,7 @@ DEALINGS IN THE SOFTWARE.
 ### MIT License
 
 Used by:
-- uuid 1.29.2 (https://github.com/uuid-rs/uuid)
+- uuid 1.29.3 (https://github.com/uuid-rs/uuid)
 
 ```
 Copyright (c) 2014 The Rust Project Developers
@@ -8119,10 +8119,10 @@ Used by:
 - anstyle-query 1.1.5 (https://github.com/rust-cli/anstyle.git)
 - anstyle-wincon 3.0.11 (https://github.com/rust-cli/anstyle.git)
 - anstyle 1.0.14 (https://github.com/rust-cli/anstyle.git)
-- clap 4.6.7 (https://github.com/clap-rs/clap)
+- clap 4.6.9 (https://github.com/clap-rs/clap)
 - clap_builder 4.6.7 (https://github.com/clap-rs/clap)
-- clap_complete 4.6.11 (https://github.com/clap-rs/clap)
-- clap_derive 4.6.7 (https://github.com/clap-rs/clap)
+- clap_complete 4.6.12 (https://github.com/clap-rs/clap)
+- clap_derive 4.6.9 (https://github.com/clap-rs/clap)
 - clap_lex 1.1.1 (https://github.com/clap-rs/clap)
 - colorchoice 1.0.5 (https://github.com/rust-cli/anstyle.git)
 - is_terminal_polyfill 1.70.2 (https://github.com/polyfill-rs/is_terminal_polyfill)
@@ -9124,7 +9124,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 - adler2 2.0.1 (https://github.com/oyvindln/adler2)
-- anyhow 1.0.104 (https://github.com/dtolnay/anyhow)
+- anyhow 1.0.105 (https://github.com/dtolnay/anyhow)
 - atomic-waker 1.1.2 (https://github.com/smol-rs/atomic-waker)
 - displaydoc 0.2.7 (https://github.com/yaahc/displaydoc)
 - fastrand 2.5.0 (https://github.com/smol-rs/fastrand)
