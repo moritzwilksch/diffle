@@ -11,10 +11,11 @@ fn main() {
     let schema: schemars::schema::RootSchema = serde_json::from_str(&text).expect("parse protocol schema");
     let mut settings = typify::TypeSpaceSettings::default();
     // Wire values compare directly: whether a thread moved, a review changed, a server's projects changed.
-    settings.with_struct_builder(false).with_derive("PartialEq".into());
+    settings.map_typespace_settings(|s| s.with_required_trait(typify::typespace::TypespaceTrait::PartialEq));
     let mut space = typify::TypeSpace::new(&settings);
     space.add_root_schema(schema).expect("convert protocol schema");
-    let file = syn::parse2::<syn::File>(space.to_stream()).expect("parse generated types");
+    let stream = space.to_stream().expect("render protocol types");
+    let file = syn::parse2::<syn::File>(stream).expect("parse generated types");
     let out = Path::new(&env::var("OUT_DIR").unwrap()).join("protocol.rs");
     fs::write(out, prettyplease::unparse(&file)).expect("write generated types");
 }
