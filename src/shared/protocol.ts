@@ -1142,6 +1142,8 @@ export const BlameRequestSchema = z.object({
   end: z.number().int().positive().optional(),
   /** The `Snapshot.version` the asker shows; when the current snapshot is another, the server answers 409 rather than blame what the asker does not show. */
   version: z.number().int().optional(),
+  /** Paths the reader reaches next, blamed on the same side in the background once this answer is ready. */
+  ahead: z.string().array().max(8).optional(),
 });
 export type BlameRequest = z.infer<typeof BlameRequestSchema>;
 
