@@ -747,7 +747,7 @@ dependencies = [
 
 [[package]]
 name = "diffle"
-version = "0.5.5"
+version = "0.5.6"
 dependencies = [
  "anstream",
  "anstyle",
