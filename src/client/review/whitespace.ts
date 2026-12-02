@@ -1,6 +1,3 @@
-import type { CodeViewHandle } from '@pierre/diffs/react';
-import { watchRenderedRows } from './rows.js';
-
 /**
  * Visible spaces and tabs, like refined-github's: each run of spaces and each tab in a rendered
  * row is wrapped in a `data-ws` span that the viewer's injected CSS (`WHITESPACE_CSS`) paints.
@@ -50,41 +47,17 @@ export function markWhitespace(row: Element): void {
   }
 }
 
-/** The rows a mutation touched or added, including those in an item's shadow root as it mounts. */
-function touchedRows(record: MutationRecord): Element[] {
-  const el = record.target instanceof Element ? record.target : record.target.parentElement;
-  const row = el?.closest('[data-line]');
-  if (row) return [row];
-  const rows: Element[] = [];
-  for (const node of record.addedNodes) {
-    if (!(node instanceof Element)) continue;
-    if (node.matches('[data-line]')) rows.push(node);
-    rows.push(...node.querySelectorAll('[data-line]'), ...(node.shadowRoot?.querySelectorAll('[data-line]') ?? []));
-  }
-  return rows;
-}
-
-export function installWhitespaceMarks(
-  viewer: () => CodeViewHandle<unknown, undefined> | null,
-  scroller: HTMLElement,
-): () => void {
-  // Rows already marked, so a scroll frame walks no text. Marking also runs straight from the mutation
-  // callback, before paint: the frame pass alone could leave a row the viewer rendered inside a frame bare for one frame.
-  const marked = new WeakSet<Element>();
-  const mark = (row: Element) => {
+/**
+ * Marks the rows `node` holds that are not marked yet; the viewer's `onPostRender` calls it right after
+ * it writes them, so each row is styled and laid out once, in its final form. The viewer replaces a
+ * row's element whenever it re-renders the row, so a marked element stays marked.
+ */
+export function markRenderedWhitespace(node: HTMLElement): void {
+  for (const row of (node.shadowRoot ?? node).querySelectorAll('[data-line]')) {
+    if (marked.has(row)) continue;
     markWhitespace(row);
     marked.add(row);
-  };
-  return watchRenderedRows(
-    viewer,
-    scroller,
-    () => () => {},
-    (items) => {
-      for (const { root } of items)
-        for (const row of root.querySelectorAll('[data-line]')) if (!marked.has(row)) mark(row);
-    },
-    (records) => {
-      for (const r of records) for (const row of touchedRows(r)) mark(row);
-    },
-  );
+  }
 }
+
+const marked = new WeakSet<Element>();

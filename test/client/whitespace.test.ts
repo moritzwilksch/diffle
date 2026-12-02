@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { MAX_MARKED_LINE, markWhitespace } from '@/client/review/whitespace.js';
+import { MAX_MARKED_LINE, markRenderedWhitespace, markWhitespace } from '@/client/review/whitespace.js';
 
 /** A rendered row as the highlighter emits it: one span per token, a word-diff mark nested in one. */
 function row(): HTMLElement {
@@ -39,5 +39,23 @@ describe('markWhitespace', () => {
     el.textContent = 'a '.repeat(MAX_MARKED_LINE);
     markWhitespace(el);
     expect(el.querySelector('[data-ws]')).toBeNull();
+  });
+});
+
+describe('markRenderedWhitespace', () => {
+  it("marks the rows in an item's shadow root, then only the rows the viewer writes afresh", () => {
+    const host = document.createElement('div');
+    const root = host.attachShadow({ mode: 'open' });
+    const first = row();
+    root.append(first);
+    markRenderedWhitespace(host);
+    expect(first.querySelectorAll('[data-ws]')).toHaveLength(6);
+    // A re-render replaces rows; a row already marked is not walked again, so an edit to it stays.
+    first.querySelector('[data-ws]')!.removeAttribute('data-ws');
+    const second = row();
+    root.append(second);
+    markRenderedWhitespace(host);
+    expect(first.querySelectorAll('[data-ws]')).toHaveLength(5);
+    expect(second.querySelectorAll('[data-ws]')).toHaveLength(6);
   });
 });

@@ -14,6 +14,7 @@ import {
   type Moved,
   type Snapshot,
   type UserConfig,
+  type ViewedEntry,
   type ViewedState,
 } from '@/shared/protocol.js';
 import { type Side } from '@/shared/side.js';
@@ -88,9 +89,44 @@ export function patchBatches(
   return batches;
 }
 
+// Indexes derived once per snapshot or marks array: both are replaced, never mutated, so identity keys them.
+const orderCache = new WeakMap<Snapshot, readonly string[]>();
+const changedCache = new WeakMap<Snapshot, ReadonlyMap<string, ChangedFile>>();
+const marksCache = new WeakMap<readonly ViewedEntry[], ReadonlyMap<string, ViewedEntry[]>>();
+
 /** Changed files in the order the file tree pane shows them: the order the review pane and the cursor share. */
-export function orderedPaths(snapshot: Snapshot): string[] {
-  return snapshot.changed.map((f) => f.path).sort(compareTreeOrder);
+export function orderedPaths(snapshot: Snapshot): readonly string[] {
+  let paths = orderCache.get(snapshot);
+  if (!paths) {
+    paths = snapshot.changed.map((f) => f.path).sort(compareTreeOrder);
+    orderCache.set(snapshot, paths);
+  }
+  return paths;
+}
+
+/** The changed file at `path`, if any. */
+export function changedFile(snapshot: Snapshot, path: string): ChangedFile | undefined {
+  let byPath = changedCache.get(snapshot);
+  if (!byPath) {
+    byPath = new Map(snapshot.changed.map((f) => [f.path, f]));
+    changedCache.set(snapshot, byPath);
+  }
+  return byPath.get(path);
+}
+
+/** The marks for `path`, in list order. */
+function marksOf(viewed: readonly ViewedEntry[], path: string): readonly ViewedEntry[] | undefined {
+  let byPath = marksCache.get(viewed);
+  if (!byPath) {
+    const index = new Map<string, ViewedEntry[]>();
+    for (const v of viewed) {
+      const list = index.get(v.path);
+      if (list) list.push(v);
+      else index.set(v.path, [v]);
+    }
+    marksCache.set(viewed, (byPath = index));
+  }
+  return byPath.get(path);
 }
 
 /** The first changed file after `path` in tree order that `accept` admits, or null when none follows. */
@@ -99,12 +135,11 @@ export function nextFileAfter(
   path: string,
   accept: (file: ChangedFile) => boolean,
 ): ChangedFile | null {
-  const byPath = new Map(snapshot.changed.map((f) => [f.path, f]));
   const paths = orderedPaths(snapshot);
   const at = paths.indexOf(path);
   if (at === -1) return null;
-  for (const p of paths.slice(at + 1)) {
-    const f = byPath.get(p)!;
+  for (let i = at + 1; i < paths.length; i++) {
+    const f = changedFile(snapshot, paths[i]!)!;
     if (accept(f)) return f;
   }
   return null;
@@ -187,9 +222,10 @@ function naturalTokens(value: string): (string | number)[] {
  * patterns decide.
  */
 export function viewedState(state: Pick<ReviewState, 'viewed' | 'config'>, file: ChangedFile): ViewedState {
-  const explicit = state.viewed.find((v) => v.path === file.path && v.blob === file.blob);
+  const marks = marksOf(state.viewed, file.path) ?? [];
+  const explicit = marks.find((v) => v.blob === file.blob);
   if (explicit) return explicit.viewed ? 'viewed' : 'unviewed';
-  if (state.viewed.some((v) => v.path === file.path && v.viewed && v.blob !== file.blob)) return 'restale';
+  if (marks.some((v) => v.viewed && v.blob !== file.blob)) return 'restale';
   return matchesAutoViewed(state.config, file.path) ? 'viewed' : 'unviewed';
 }
 
@@ -217,7 +253,7 @@ export function isCollapsed(
 ): boolean {
   const explicit = state.collapsed[path];
   if (explicit != null) return explicit;
-  const f = state.snapshot?.changed.find((x) => x.path === path);
+  const f = state.snapshot && changedFile(state.snapshot, path);
   return f ? isViewed(state, f) || f.generated : false;
 }
 
@@ -311,6 +347,15 @@ export function reuseThreads(prev: CommentThread[], next: CommentThread[]): Comm
     return kept;
   });
   return same ? prev : out;
+}
+
+/** True when both mark lists hold the same marks, in any order: a refetch that changed nothing must not rebuild. */
+export function sameViewed(a: readonly ViewedEntry[], b: readonly ViewedEntry[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  const key = (v: ViewedEntry) => `${v.path}\0${v.blob}\0${v.viewed}`;
+  const have = new Set(a.map(key));
+  return b.every((v) => have.has(key(v)));
 }
 
 /** Everything CodeView paints for `path` beyond its content; comparable by identity, see `itemVersion`. */

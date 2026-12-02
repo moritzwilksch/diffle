@@ -71,6 +71,9 @@ import type { Side } from '@/shared/side.js';
 
 // The only module that knows URLs.
 
+/** Names this tab on its viewed writes; the server's broadcast of a write carries it back as `writer`. */
+export const TAB_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
 export const api = {
   /** The server's release; answers before the first review resolves. */
   github: () => json(GithubMetadataSchema, 'api/github'),
@@ -175,11 +178,13 @@ export const api = {
   setViewedBulk: (entries: ViewedEntry[]) =>
     json(ViewedEntrySchema.array(), 'api/viewed/bulk', {
       method: 'PUT',
+      headers: { 'x-diffle-tab': TAB_ID },
       body: encode(ViewedBulkRequestSchema, { entries }),
     }),
   setViewed: (path: string, blob: string, viewed: boolean) =>
     json(ViewedEntrySchema.array(), 'api/viewed', {
       method: 'PUT',
+      headers: { 'x-diffle-tab': TAB_ID },
       body: encode(ViewedEntrySchema, { path, blob, viewed }),
     }),
   lspStatus: () => json(LspStatusSchema, 'api/lsp/status'),

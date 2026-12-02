@@ -3,7 +3,7 @@ import { Check, ChevronsDownUp, ChevronsUpDown, Eye, EyeOff, Network } from 'luc
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useGraph } from '@/client/graph/state.js';
-import { countViewed, filesUnder, isCollapsed, isViewed } from '@/client/model.js';
+import { changedFile, countViewed, filesUnder, isCollapsed, isViewed } from '@/client/model.js';
 import { useStore } from '@/client/store.js';
 import { Button } from '@/client/ui/Button.js';
 
@@ -134,7 +134,7 @@ function DirectoryMenu({ path, anchor, close }: MenuProps) {
 }
 
 function FileMenu({ path, anchor, close }: MenuProps) {
-  const file = useStore((s) => s.snapshot?.changed.find((f) => f.path === path));
+  const file = useStore((s) => s.snapshot && changedFile(s.snapshot, path));
   const viewed = useStore((s) => (file ? isViewed(s, file) : false));
   const collapsed = useStore((s) => isCollapsed(s, path));
   const setViewed = useStore((s) => s.setViewed);

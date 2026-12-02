@@ -8,7 +8,7 @@ use axum::Json;
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::{Path, RawQuery, State};
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, patch, post, put};
 use serde::Deserialize;
@@ -239,10 +239,15 @@ async fn viewed(State(d): State<Arc<ApiDeps>>) -> ApiResult {
     Ok(Json(d.session.comments()?.viewed().await?).into_response())
 }
 
-async fn set_viewed(State(d): State<Arc<ApiDeps>>, raw: Bytes) -> ApiResult {
+/// The writing tab's `x-diffle-tab`, echoed in the broadcast so that tab can skip refetching what it was answered.
+fn writer(headers: &HeaderMap) -> Option<String> {
+    headers.get("x-diffle-tab").and_then(|v| v.to_str().ok()).map(str::to_owned)
+}
+
+async fn set_viewed(State(d): State<Arc<ApiDeps>>, headers: HeaderMap, raw: Bytes) -> ApiResult {
     let entry: ViewedEntry = body(&raw)?;
     let list = d.session.comments()?.set_viewed(&entry.path, &entry.blob, entry.viewed).await?;
-    d.hub.broadcast(ServerMessage::Viewed);
+    d.hub.broadcast(ServerMessage::Viewed { writer: writer(&headers) });
     Ok(Json(list).into_response())
 }
 
@@ -251,9 +256,9 @@ struct ViewedBulk {
     entries: Vec<ViewedEntry>,
 }
 
-async fn set_viewed_bulk(State(d): State<Arc<ApiDeps>>, raw: Bytes) -> ApiResult {
+async fn set_viewed_bulk(State(d): State<Arc<ApiDeps>>, headers: HeaderMap, raw: Bytes) -> ApiResult {
     let req: ViewedBulk = body(&raw)?;
     let list = d.session.comments()?.set_viewed_many(req.entries).await?;
-    d.hub.broadcast(ServerMessage::Viewed);
+    d.hub.broadcast(ServerMessage::Viewed { writer: writer(&headers) });
     Ok(Json(list).into_response())
 }
