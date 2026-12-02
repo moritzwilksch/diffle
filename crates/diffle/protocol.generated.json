@@ -2631,10 +2631,18 @@
             "type": {
               "type": "string",
               "const": "viewed"
+            },
+            "writer": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The `x-diffle-tab` of the tab whose write this announces; that tab already holds the answer."
             }
           },
           "required": [
-            "type"
+            "type",
+            "writer"
           ]
         },
         {

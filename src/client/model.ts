@@ -14,6 +14,7 @@ import {
   type Moved,
   type Snapshot,
   type UserConfig,
+  type ViewedEntry,
   type ViewedState,
 } from '@/shared/protocol.js';
 import { type Side } from '@/shared/side.js';
@@ -311,6 +312,15 @@ export function reuseThreads(prev: CommentThread[], next: CommentThread[]): Comm
     return kept;
   });
   return same ? prev : out;
+}
+
+/** True when both mark lists hold the same marks, in any order: a refetch that changed nothing must not rebuild. */
+export function sameViewed(a: readonly ViewedEntry[], b: readonly ViewedEntry[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  const key = (v: ViewedEntry) => `${v.path}\0${v.blob}\0${v.viewed}`;
+  const have = new Set(a.map(key));
+  return b.every((v) => have.has(key(v)));
 }
 
 /** Everything CodeView paints for `path` beyond its content; comparable by identity, see `itemVersion`. */

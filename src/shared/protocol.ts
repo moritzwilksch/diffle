@@ -954,6 +954,8 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('viewed'),
+    /** The `x-diffle-tab` of the tab whose write this announces; that tab already holds the answer. */
+    writer: z.string().nullable(),
   }),
   z.object({
     type: z.literal('config'),

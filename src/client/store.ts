@@ -68,6 +68,7 @@ import {
   pathFromItemId,
   rangeStep,
   reuseThreads,
+  sameViewed,
   selectionRange,
   visibleThreads,
   codeDraft,
@@ -682,6 +683,10 @@ export const useStore = create<ReviewState>((set, get) => {
     };
   };
   const viewedWrites = serial();
+  /** Commits the server's marks unless they equal the held ones, so an echo of the optimistic guess rebuilds nothing. */
+  const acceptViewed = (viewed: ViewedEntry[]) => {
+    if (!sameViewed(get().viewed, viewed)) set({ viewed });
+  };
   const configWrites = serial();
   /**
    * Version of the snapshot a refresh is fetching right now, 0 when none. The server broadcasts
@@ -706,7 +711,7 @@ export const useStore = create<ReviewState>((set, get) => {
   /** Commits one transition's threads, viewed marks and snapshot, unless a newer transition began. */
   const commitSnapshot = async (snap: Snapshot, g: number, lists: Lists) => {
     if (!current(g)) return;
-    if (viewedSeq.latest(lists.tv)) set({ viewed: lists.viewed });
+    if (viewedSeq.latest(lists.tv)) acceptViewed(lists.viewed);
     if (threadsSeq.latest(lists.tt)) acceptThreads(lists.threads);
     await applySnapshot(snap, g);
   };
@@ -1542,7 +1547,7 @@ export const useStore = create<ReviewState>((set, get) => {
         t = viewedSeq.start();
         return call();
       });
-      if (modeGeneration === m && viewedSeq.latest(t)) set({ viewed });
+      if (modeGeneration === m && viewedSeq.latest(t)) acceptViewed(viewed);
     } catch (e) {
       if (modeGeneration !== m) return;
       report(what, e);
@@ -2472,7 +2477,7 @@ export const useStore = create<ReviewState>((set, get) => {
       const t = viewedSeq.start();
       try {
         const viewed = await api.viewed();
-        if (current(g) && viewedSeq.latest(t)) set({ viewed });
+        if (current(g) && viewedSeq.latest(t)) acceptViewed(viewed);
       } catch (e) {
         if (current(g) && viewedSeq.latest(t)) report('Loading viewed marks', e);
       }
