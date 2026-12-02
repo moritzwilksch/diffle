@@ -384,15 +384,24 @@ export function ReviewPane() {
   // Set while a jump is landing: the scroll events it produces are not the reader's, and the store
   // has already named the active file.
   const jumping = useRef(false);
+  // The scroll listener reads these through a ref, so a rebuilt item list does not resubscribe it.
+  const indexById = useMemo(() => new Map(items.map((item, index) => [item.id, index])), [items]);
+  const scrollInputs = useRef({ items, indexById, workerPool, theme });
+  scrollInputs.current = { items, indexById, workerPool, theme };
   useEffect(() => {
     if (!scroller) return;
     let raf = 0;
-    let lastScrollTop = scroller.scrollTop;
+    // Read in the frame callback, never at setup or in the scroll event: either would force a layout
+    // of whatever the last render wrote.
+    let lastScrollTop: number | null = null;
     let direction: 'up' | 'down' = 'down';
-    const indexById = new Map(items.map((item, index) => [item.id, index]));
     const state = lookahead.current;
     const update = () => {
       raf = 0;
+      const scrollTop = scroller.scrollTop;
+      if (lastScrollTop !== null && scrollTop !== lastScrollTop) direction = scrollTop > lastScrollTop ? 'down' : 'up';
+      lastScrollTop = scrollTop;
+      const { items, indexById, workerPool, theme } = scrollInputs.current;
       const rendered = viewerRef.current?.getInstance()?.getRenderedItems() ?? [];
       if (workerPool && rendered.length > 0) {
         let edge = direction === 'down' ? -1 : items.length;
@@ -429,9 +438,6 @@ export function ReviewPane() {
     // Highlight one diff beyond the rendered window without mounting more DOM. Keep one request in flight
     // and replace the pending target on scroll so speculative work cannot flood the worker queue.
     const onScroll = () => {
-      const scrollTop = scroller.scrollTop;
-      if (scrollTop !== lastScrollTop) direction = scrollTop > lastScrollTop ? 'down' : 'up';
-      lastScrollTop = scrollTop;
       if (!raf) raf = requestAnimationFrame(update);
     };
     scroller.addEventListener('scroll', onScroll, { passive: true });
@@ -440,7 +446,7 @@ export function ReviewPane() {
       if (raf) cancelAnimationFrame(raf);
       state.pending = null;
     };
-  }, [scroller, geometry, items, workerPool, theme]);
+  }, [scroller, geometry]);
 
   // A display toggle re-lays the rows out (split / unified, wrap, text size, the blame gutter narrowing the code,
   // the pane resizing as the tree or the side panel hides, or as a view with another panel shows) or remounts
@@ -849,11 +855,16 @@ export function ReviewPane() {
     return <CommentCard thread={meta.thread} />;
   }, []);
 
-  const resizeHeader = useCallback(
-    (id: string, height: number) => {
+  const resizeHeader = useMemo(() => {
+    // The header height each item instance was given; one not listed has the default.
+    const given = new WeakMap<object, number>();
+    return (id: string, height: number) => {
       const viewer = viewerRef.current?.getInstance();
       const item = viewer?.getRenderedItems().find((r) => r.id === id);
       if (!viewer || !item) return;
+      // Already at this height: re-rendering would only force another layout.
+      if ((given.get(item.instance) ?? geometry.itemMetrics.diffHeaderHeight) === height) return;
+      given.set(item.instance, height);
       const scroller = containerRef.current;
       const scrollTop = scroller?.scrollTop;
       // CodeView's default metrics assume equal headers; local search enlarges only its owning file.
@@ -867,9 +878,8 @@ export function ReviewPane() {
         scroller.dispatchEvent(new Event('scroll'));
         viewer.render(true);
       }
-    },
-    [geometry],
-  );
+    };
+  }, [geometry]);
   const renderCustomHeader = useCallback(
     (item: CodeViewItem<Annot>) => <FileHeader id={item.id} resizeHeader={resizeHeader} />,
     [resizeHeader],
@@ -1088,7 +1098,9 @@ function FileHeader({ id, resizeHeader }: { id: string; resizeHeader: (id: strin
       previous = height;
       resizeHeader(id, height);
     };
-    measure();
+    // Only the local search bar makes a header taller than the default: measure that one now, so a jump
+    // onto it lands at its true height; every other header is left to the observer, which reads after layout.
+    if (localSearch) measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
