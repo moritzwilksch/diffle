@@ -51,7 +51,7 @@ impl From<Error> for ApiError {
             e @ (Error::AlreadyRunning(_) | Error::NotRunning | Error::NotAnswering(_)) => {
                 Self(StatusCode::CONFLICT, e.to_string())
             }
-            Error::Github(e) => Self(StatusCode::from_u16(e.status).unwrap_or(StatusCode::BAD_GATEWAY), e.message),
+            Error::Forge(e) => Self(StatusCode::from_u16(e.status).unwrap_or(StatusCode::BAD_GATEWAY), e.message),
             Error::Other(e) => {
                 crate::status!("[diffle] {e:#}");
                 Self(StatusCode::INTERNAL_SERVER_ERROR, e.to_string())

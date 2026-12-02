@@ -8,10 +8,9 @@ use common::github::{FakeGithub, knows};
 use common::pr::{Fixture, as_git_url};
 use diffle::cli::repository::open_review_repository_with;
 use diffle::error::{Error, Result};
+use diffle::forge::pulls::view_pr;
 use diffle::git::GitRepo;
-use diffle::github::client::GithubClient;
-use diffle::github::hosts::{Github, GithubInstance};
-use diffle::github::pulls::view_pr;
+use diffle::github::hosts::GithubInstance;
 use diffle::mode::resolve::resolve_review;
 use diffle::protocol::{ComparisonBase, EnterRequest, Live, RangeView, Review};
 use diffle::snapshotter::Snapshotter;
@@ -21,17 +20,13 @@ fn com() -> GithubInstance {
     GithubInstance::github_com()
 }
 
-fn with(client: &FakeGithub) -> Github {
-    Github { instance: com(), client: Some(Arc::new(client.clone()) as Arc<dyn GithubClient>) }
-}
-
 async fn view(
     selector: Option<&str>,
     repo: Option<&GitRepo>,
     github: &FakeGithub,
     instance: &GithubInstance,
 ) -> Result<i64> {
-    view_pr(selector, repo, github, instance, None).await.map(|pr| pr.number)
+    view_pr(selector, repo, github.on(instance.clone()).as_ref(), None).await.map(|pr| pr.number)
 }
 
 fn message(e: Error) -> String {
@@ -96,7 +91,7 @@ async fn uses_the_checked_out_branchs_upstream_when_nothing_is_given() {
 async fn refuses_an_option_shaped_selector_and_a_non_pull_request_url_before_asking_github() {
     let f = Fixture::new();
     let (repo, github) = (f.repo().await, f.github());
-    assert!(matches!(view(Some("--json"), Some(&repo), &github, &com()).await, Err(Error::Github(_))));
+    assert!(matches!(view(Some("--json"), Some(&repo), &github, &com()).await, Err(Error::Forge(_))));
     let err = message(view(Some("https://github.com/o/r/issues/7"), Some(&repo), &github, &com()).await.unwrap_err());
     assert!(err.contains("not a pull request url"), "{err}");
     assert!(github.calls().is_empty());
@@ -150,10 +145,10 @@ async fn reads_remotes_and_urls_on_the_runs_github_enterprise_host_alone() {
 async fn normalizes_the_head_repository_and_accepts_a_deleted_fork() {
     let f = Fixture::new();
     let repo = f.repo().await;
-    let pr = view_pr(Some("7"), Some(&repo), &f.github(), &com(), None).await.unwrap();
+    let pr = view_pr(Some("7"), Some(&repo), f.github().forge().as_ref(), None).await.unwrap();
     assert_eq!(pr.head_repository.as_deref(), Some("o/r"));
     let deleted = knows(Some(f.node(json!({ "headRepository": null }))));
-    assert_eq!(view_pr(Some("7"), Some(&repo), &deleted, &com(), None).await.unwrap().head_repository, None);
+    assert_eq!(view_pr(Some("7"), Some(&repo), deleted.forge().as_ref(), None).await.unwrap().head_repository, None);
 }
 
 #[tokio::test]
@@ -170,8 +165,8 @@ async fn rejects_malformed_pr_fields() {
     missing.as_object_mut().unwrap().remove("headRepository");
     cases.push(missing);
     for node in cases {
-        let err = view_pr(Some("7"), Some(&repo), &knows(Some(node.clone())), &com(), None).await.unwrap_err();
-        let Error::Github(e) = err else { panic!("{node}") };
+        let err = view_pr(Some("7"), Some(&repo), knows(Some(node.clone())).forge().as_ref(), None).await.unwrap_err();
+        let Error::Forge(e) = err else { panic!("{node}") };
         assert_eq!((e.status, e.message.as_str()), (502, "unexpected pull request data from GitHub"), "{node}");
     }
 }
@@ -198,7 +193,7 @@ async fn fetches_the_pull_request_into_fixed_refs_retaining_both_branch_names() 
     let f = Fixture::new();
     let repo = f.repo().await;
     let repo = Arc::new(repo);
-    let review = resolve_review(&pr("7"), &repo, &with(&f.github())).await.unwrap();
+    let review = resolve_review(&pr("7"), &repo, f.github().forge().as_ref()).await.unwrap();
     let Review::Range { old, new, base, pr: pull, view } = &review else { panic!("a range") };
     assert_eq!(*old, format!("{}/7/base/main", repo.review_refs));
     assert_eq!(*new, format!("{}/7/head/feat", repo.review_refs));
@@ -226,7 +221,7 @@ async fn fetches_from_the_remote_that_points_at_the_base_repository_whatever_it_
     git_in(&f.root(), &["clone", "-q", "--origin", "upstream", &as_git_url(&f.origin), &as_git_url(&forked)]);
     f.point_remote_at_github(&forked, "upstream");
     let repo = GitRepo::open(&forked).await.unwrap();
-    let review = resolve_review(&pr("7"), &repo, &with(&f.github())).await.unwrap();
+    let review = resolve_review(&pr("7"), &repo, f.github().forge().as_ref()).await.unwrap();
     let Review::Range { new, .. } = &review else { panic!("a range") };
     assert_eq!(repo.resolve(new).await.unwrap(), f.head);
 }
@@ -237,7 +232,7 @@ async fn refuses_foreign_prs_in_an_existing_session_without_fetching() {
     let repo = f.repo().await;
     let refs = git_in(&f.local, &["show-ref"]);
     let foreign = knows(Some(f.node(json!({ "url": "https://github.com/foreign/repo/pull/7" }))));
-    let err = resolve_review(&pr("7"), &repo, &with(&foreign)).await.unwrap_err();
+    let err = resolve_review(&pr("7"), &repo, foreign.forge().as_ref()).await.unwrap_err();
     assert!(err.to_string().contains("foreign repository"), "{err}");
     assert_eq!(git_in(&f.local, &["show-ref"]), refs);
 }
@@ -246,7 +241,7 @@ async fn refuses_foreign_prs_in_an_existing_session_without_fetching() {
 async fn cleans_only_this_instances_refs() {
     let f = Fixture::new();
     let (repo, other) = (f.repo().await, f.repo().await);
-    resolve_review(&pr("7"), &other, &with(&f.github())).await.unwrap();
+    resolve_review(&pr("7"), &other, f.github().forge().as_ref()).await.unwrap();
     repo.clean_review_refs().await.unwrap();
     assert_eq!(git_in(&f.local, &["for-each-ref", &repo.review_refs]), "");
     assert_eq!(git_in(&f.local, &["rev-parse", &format!("{}/7/head/feat", other.review_refs)]), f.head);
@@ -257,17 +252,17 @@ async fn cleans_only_this_instances_refs() {
 async fn is_off_without_a_token() {
     let f = Fixture::new();
     let repo = f.repo().await;
-    let err = resolve_review(&pr("7"), &repo, &Github::tokenless()).await.unwrap_err();
+    let err = resolve_review(&pr("7"), &repo, common::tokenless().as_ref()).await.unwrap_err();
     assert!(err.to_string().contains("No GitHub token"), "{err}");
     let mut req = pr("7");
-    let opened = open_review_repository_with(&mut req, &f.local, async |_| Ok((Github::tokenless(), None))).await;
+    let opened = open_review_repository_with(&mut req, &f.local, async |_| Ok((common::tokenless(), None))).await;
     assert!(opened.err().unwrap().to_string().contains("No GitHub token"));
 }
 
 #[tokio::test]
 async fn keeps_matching_prs_in_the_local_repository() {
     let f = Fixture::new();
-    let github = with(&f.github());
+    let github = f.github().forge();
     let mut req = pr("7");
     let opened = open_review_repository_with(&mut req, &f.local, async |_| Ok((github, None))).await.unwrap();
     assert_eq!(opened.repo.root, f.local);
