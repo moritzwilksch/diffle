@@ -1,7 +1,7 @@
 import type { CodeViewHandle } from '@pierre/diffs/react';
 import { api } from '@/client/api.js';
 import { isNotFound } from '@/client/http.js';
-import { pathFromItemId, relativeTime } from '@/client/model.js';
+import { orderedPaths, pathFromItemId, relativeTime } from '@/client/model.js';
 import { useStore, type ReviewState } from '@/client/store.js';
 import type { BlameResponse, Snapshot } from '@/shared/protocol.js';
 import type { Side } from '@/shared/side.js';
@@ -25,6 +25,8 @@ const SUMMARY_MAX = 72;
 const GAP_CH = 4;
 /** Less room than this after the gap and the note is left out: a stub of a name says nothing. */
 const MIN_CH = 15;
+/** Files after the asked one that the server blames ahead. */
+const AHEAD = 4;
 /** File sides kept, oldest dropped first. */
 const FILES_MAX = 200;
 
@@ -117,12 +119,21 @@ export function remember<V>(map: Map<string, V>, key: string, value: V, max: num
   if (map.size > max) map.delete(map.keys().next().value!);
 }
 
+/** Files after `path` in review order the server blames ahead: the reader is likely headed there. */
+function filesAfter(path: string): string[] {
+  const snap = useStore.getState().snapshot;
+  if (!snap) return [];
+  const paths = orderedPaths(snap);
+  const at = paths.indexOf(path);
+  return at === -1 ? [] : paths.slice(at + 1, at + 1 + AHEAD);
+}
+
 /**
  * One side's blame as of snapshot `version`: null when that side has none, undefined when the answer
  * is not one to keep (a failure, or the server already past `version`) and the side is asked again later.
  */
 export function fetchBlame(path: string, side: Side, version: number): Promise<BlameResponse | null | undefined> {
-  return api.blame({ path, side, version }).then(
+  return api.blame({ path, side, version, ahead: filesAfter(path) }).then(
     (res) => res,
     (e: unknown) => (isNotFound(e) ? null : undefined),
   );

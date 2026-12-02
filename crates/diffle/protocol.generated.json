@@ -181,6 +181,14 @@
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "The `Snapshot.version` the asker shows; when the current snapshot is another, the server answers 409 rather than blame what the asker does not show."
+        },
+        "ahead": {
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Paths the reader reaches next, blamed on the same side in the background once this answer is ready."
         }
       },
       "required": [

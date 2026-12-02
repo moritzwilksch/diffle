@@ -90,6 +90,38 @@ async fn a_new_snapshot_blames_the_worktree_afresh() {
 }
 
 #[tokio::test]
+async fn a_worktree_blame_follows_the_contents_across_saves() {
+    let t = history();
+    t.write("renamed.txt", "one\nTWO\nthree\nfour\nfive\n");
+    t.write("other.txt", "a\n");
+    let s = TestServer::over(t, EnterRequest::Working).await;
+    let req = json!({ "path": "renamed.txt", "side": "new" });
+    let five = ["1 first draft", "2 shout two", "3 first draft", "4 add four", "5 (uncommitted)"];
+    assert_eq!(blame(&s, req.clone()).await, five);
+    // A save elsewhere leaves this file's blame as it was.
+    s.repo.write("other.txt", "b\n");
+    s.session.refresh().await;
+    assert_eq!(blame(&s, req.clone()).await, five);
+    // Its own saves are blamed as saved, back and forth.
+    s.repo.write("renamed.txt", "zero\none\nTWO\nthree\nfour\n");
+    s.session.refresh().await;
+    let zero = ["1 (uncommitted)", "2 first draft", "3 shout two", "4 first draft", "5 add four"];
+    assert_eq!(blame(&s, req.clone()).await, zero);
+    s.repo.write("renamed.txt", "one\nTWO\nthree\nfour\nfive\n");
+    s.session.refresh().await;
+    assert_eq!(blame(&s, req).await, five);
+    s.close().await;
+}
+
+#[tokio::test]
+async fn blames_ahead_without_changing_the_answer() {
+    let s = TestServer::over(history(), revspec(&["main..feat"])).await;
+    let req = json!({ "path": "renamed.txt", "side": "new", "ahead": ["renamed.txt", "missing.txt"] });
+    assert_eq!(blame(&s, req).await, ["1 first draft", "2 shout two", "3 first draft", "4 add four"]);
+    s.close().await;
+}
+
+#[tokio::test]
 async fn an_unborn_branch_is_all_uncommitted() {
     let t = TestRepo::new();
     t.write("new.txt", "a\nb");
