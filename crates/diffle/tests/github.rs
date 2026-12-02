@@ -1,16 +1,17 @@
-//! Threads as a pending GitHub review: building it, and creating or merging into the viewer's draft.
+//! Threads as a draft review, and GitHub's pending review as that draft: building it, and creating
+//! or merging into the viewer's draft.
 use crate::common;
 
 use std::sync::{Arc, Mutex};
 
 use common::github::{Call, FakeGithub};
-use diffle::error::{Error, GithubError};
-use diffle::github::client::GithubClient;
-use diffle::github::pulls::repo_of_pr_url;
-use diffle::github::review::{ExportInput, GithubExporter, build_review, format_body};
+use diffle::error::{Error, ForgeError};
+use diffle::forge::Forge;
+use diffle::forge::review::{ExportInput, ReviewExporter, build_review, format_body};
+use diffle::github::Github;
 use diffle::protocol::{
-    CommentAnchor, CommentAuthor, CommentMessage, CommentThread, GithubExportResponse, GithubPullRequest,
-    GithubPullRequestState, Side, TourCommentTag, TourPart, TourTarget,
+    CommentAnchor, CommentAuthor, CommentMessage, CommentThread, ForgeExportResponse, ForgePullRequest,
+    ForgePullRequestState, Side, TourCommentTag, TourPart, TourTarget,
 };
 use serde_json::{Value, json};
 
@@ -107,14 +108,14 @@ fn json_of<T: serde::Serialize>(value: &T) -> Value {
 }
 
 #[test]
-fn build_review_maps_sides_and_multi_line_ranges_to_the_review_thread_shape() {
+fn build_review_keeps_each_threads_side_and_line_range() {
     let built = build_review(&[t("n").build(), t("o").old().lines(5, 8).body("gone").build()], None);
     assert!(built.skipped.is_empty());
     assert_eq!(
         json_of(&built.comments),
         json!([
-            { "path": "a.txt", "line": 3, "side": "RIGHT", "body": "hi" },
-            { "path": "a.txt", "line": 8, "side": "LEFT", "startLine": 5, "startSide": "LEFT", "body": "gone" },
+            { "anchor": { "path": "a.txt", "lines": { "side": "new", "start": 3, "end": 3 } }, "body": "hi" },
+            { "anchor": { "path": "a.txt", "lines": { "side": "old", "start": 5, "end": 8 } }, "body": "gone" },
         ])
     );
 }
@@ -125,8 +126,8 @@ fn build_review_keeps_file_threads_in_the_comment_list_in_review_order() {
     assert_eq!(
         json_of(&built.comments),
         json!([
-            { "path": "a.txt", "subjectType": "FILE", "body": "whole file" },
-            { "path": "a.txt", "line": 3, "side": "RIGHT", "body": "hi" },
+            { "anchor": { "path": "a.txt" }, "body": "whole file" },
+            { "anchor": { "path": "a.txt", "lines": { "side": "new", "start": 3, "end": 3 } }, "body": "hi" },
         ])
     );
     assert_eq!(built.ids, ["f", "n"]);
@@ -176,8 +177,11 @@ fn build_review_posts_agent_messages_like_the_reviewers_without_a_prefix() {
     assert_eq!(
         json_of(&built.comments),
         json!([
-            { "path": "a.txt", "subjectType": "FILE", "body": "Split this module." },
-            { "path": "a.txt", "line": 3, "side": "RIGHT", "body": "Why here?\n\n---\n\nIt keeps the parser pure." },
+            { "anchor": { "path": "a.txt" }, "body": "Split this module." },
+            {
+                "anchor": { "path": "a.txt", "lines": { "side": "new", "start": 3, "end": 3 } },
+                "body": "Why here?\n\n---\n\nIt keeps the parser pure.",
+            },
         ])
     );
 }
@@ -198,10 +202,12 @@ fn format_body_joins_messages_and_keeps_suggestion_fences_verbatim() {
 }
 
 #[test]
-fn repo_of_pr_url_takes_the_base_repo_from_the_pull_request_url_on_github_com_and_elsewhere() {
-    assert_eq!(repo_of_pr_url(PR_URL).unwrap(), ("o".into(), "r".into()));
-    assert_eq!(repo_of_pr_url("https://ghe.example.com/acme/app/pull/12").unwrap(), ("acme".into(), "app".into()));
-    assert!(repo_of_pr_url("https://github.com/o/r/issues/7").is_err());
+fn reads_the_base_repo_from_a_pull_request_url_on_github_com_and_elsewhere() {
+    let com = Github::tokenless();
+    assert_eq!(com.parse_pull_request_url(PR_URL), Some(("github.com".into(), "o/r".into(), 7)));
+    let enterprise = com.parse_pull_request_url("https://ghe.example.com/acme/app/pull/12");
+    assert_eq!(enterprise, Some(("ghe.example.com".into(), "acme/app".into(), 12)));
+    assert_eq!(com.parse_pull_request_url("https://github.com/o/r/issues/7"), None);
 }
 
 /// One comment already in the pending review, as a review thread reports it. A file comment has no line.
@@ -292,7 +298,7 @@ fn client_shared(pending: Option<&'static str>, existing: Shared) -> FakeGithub 
 /// `fn` answers (or fails) the calls it wants; `None` hands the call to the base answer.
 fn intercept<F>(pending: Option<&'static str>, existing: Vec<Existing>, f: F) -> FakeGithub
 where
-    F: Fn(&str, &Value) -> Option<Result<Value, GithubError>> + Send + Sync + 'static,
+    F: Fn(&str, &Value) -> Option<Result<Value, ForgeError>> + Send + Sync + 'static,
 {
     let existing: Shared = Arc::new(Mutex::new(existing));
     FakeGithub::new(move |query: String, vars: Value| {
@@ -301,39 +307,39 @@ where
     })
 }
 
-fn pull_request() -> GithubPullRequest {
-    GithubPullRequest {
+fn pull_request() -> ForgePullRequest {
+    ForgePullRequest {
         repository: "o/r".into(),
         number: 7,
         url: PR_URL.into(),
         title: "Review".into(),
-        state: GithubPullRequestState::Open,
+        state: ForgePullRequestState::Open,
         is_draft: false,
     }
 }
 
 async fn export_on(
-    exporter: &GithubExporter,
+    exporter: &ReviewExporter,
     github: &FakeGithub,
     threads: Vec<CommentThread>,
     thread_ids: Option<Vec<String>>,
     new_sha: &str,
-) -> Result<GithubExportResponse, GithubError> {
+) -> Result<ForgeExportResponse, ForgeError> {
     let input = ExportInput {
         new_sha: new_sha.into(),
         pull_request: pull_request(),
         threads,
         thread_ids,
-        github: Arc::new(github.clone()) as Arc<dyn GithubClient>,
+        forge: github.forge(),
     };
     exporter.export(|| async { Ok(input) }).await.map_err(|e| match e {
-        Error::Github(e) => e,
+        Error::Forge(e) => e,
         other => panic!("not a GitHub error: {other}"),
     })
 }
 
-async fn export(github: &FakeGithub, threads: Vec<CommentThread>) -> Result<GithubExportResponse, GithubError> {
-    export_on(&GithubExporter::default(), github, threads, None, &head()).await
+async fn export(github: &FakeGithub, threads: Vec<CommentThread>) -> Result<ForgeExportResponse, ForgeError> {
+    export_on(&ReviewExporter::default(), github, threads, None, &head()).await
 }
 
 fn ops(calls: &[Call]) -> Vec<&'static str> {
@@ -344,7 +350,7 @@ fn inputs(calls: &[Call]) -> Vec<Value> {
     calls.iter().map(|c| c.variables["input"].clone()).collect()
 }
 
-fn result(r: &GithubExportResponse) -> Value {
+fn result(r: &ForgeExportResponse) -> Value {
     json_of(r)
 }
 
@@ -377,7 +383,7 @@ async fn sends_the_committed_graphql_review_payloads() {
 #[tokio::test]
 async fn refuses_worktree_export() {
     let github = client(None, Vec::new());
-    let err = export_on(&GithubExporter::default(), &github, vec![t("k").build()], None, "worktree").await.unwrap_err();
+    let err = export_on(&ReviewExporter::default(), &github, vec![t("k").build()], None, "worktree").await.unwrap_err();
     assert!(err.message.contains("worktree"), "{err}");
     assert!(github.calls().is_empty());
 }
@@ -394,7 +400,7 @@ async fn looks_up_the_pending_review_by_owner_repo_and_number() {
 #[tokio::test]
 async fn says_how_far_it_got_when_a_file_comment_cannot_be_appended_to_the_review_it_just_created() {
     let failing =
-        intercept(None, Vec::new(), |op, _| (op == "addThread").then(|| Err(GithubError::new("GitHub: boom", 502))));
+        intercept(None, Vec::new(), |op, _| (op == "addThread").then(|| Err(ForgeError::new("GitHub: boom", 502))));
     let err = export(&failing, vec![t("k").build(), file_thread("f", "whole file", "a.txt")]).await.unwrap_err();
     assert!(err.message.starts_with("created the pending review with 1 comments, then "), "{err}");
     assert!(err.message.contains("boom"), "{err}");
@@ -525,7 +531,7 @@ async fn re_exporting_only_the_second_same_line_thread_updates_only_its_comment(
         ],
     );
     let threads = vec![t("a").body("first").build(), t("b").body("edited").build()];
-    let res = export_on(&GithubExporter::default(), &github, threads, Some(vec!["b".into()]), &head()).await.unwrap();
+    let res = export_on(&ReviewExporter::default(), &github, threads, Some(vec!["b".into()]), &head()).await.unwrap();
     assert_eq!((res.posted, res.updated), (0, 1));
     let calls = github.calls();
     assert_eq!(calls.len(), 3);
@@ -570,7 +576,7 @@ async fn does_not_write_after_an_incomplete_lookup() {
             let mut pages = counted.lock().unwrap();
             *pages += 1;
             if kind == "failure" && *pages == 2 {
-                return Some(Err(GithubError::new("lookup failed", 502)));
+                return Some(Err(ForgeError::new("lookup failed", 502)));
             }
             let nodes =
                 thread_nodes(&[existing("C_1", "a.txt", "RIGHT", 3, "old\n\n<!-- diffle-thread:k -->")], "PRR_1");
@@ -608,7 +614,7 @@ async fn never_rewrites_a_comment_of_another_review_only_the_pending_reviews_own
 #[tokio::test]
 async fn does_not_write_when_the_pending_review_cannot_be_read() {
     let blind = intercept(Some("PRR_1"), Vec::new(), |op, _| {
-        (op == "threads").then(|| Err(GithubError::new("GitHub 502: bad gateway", 502)))
+        (op == "threads").then(|| Err(ForgeError::new("GitHub 502: bad gateway", 502)))
     });
     let err = export(&blind, vec![t("k").build()]).await.unwrap_err();
     assert!(err.message.contains("502"), "{err}");
@@ -659,7 +665,7 @@ async fn overlapping_exports_add_the_same_thread_only_once() {
             Ok(base)
         }
     });
-    let exporter = Arc::new(GithubExporter::default());
+    let exporter = Arc::new(ReviewExporter::default());
     let first = tokio::spawn({
         let (exporter, github) = (exporter.clone(), github.clone());
         async move { export_on(&exporter, &github, vec![t("k").build()], None, &head()).await }
@@ -685,7 +691,7 @@ async fn overlapping_exports_add_the_same_thread_only_once() {
 #[tokio::test]
 async fn a_failed_export_does_not_block_the_next_export() {
     let github = client(None, Vec::new());
-    let exporter = GithubExporter::default();
+    let exporter = ReviewExporter::default();
     let sha = head();
     let (failed, next) = tokio::join!(
         export_on(&exporter, &github, vec![t("s").stale().build()], None, &sha),
@@ -711,7 +717,7 @@ async fn reports_completed_writes_when_an_append_fails() {
             let mut added = added.lock().unwrap();
             let fail = *added == additions;
             *added += 1;
-            fail.then(|| Err(GithubError::new("line outside the diff", 502)))
+            fail.then(|| Err(ForgeError::new("line outside the diff", 502)))
         });
         let err =
             export(&github, vec![t("k").build(), t("a").line(8).build(), t("b").line(9).build()]).await.unwrap_err();
@@ -736,7 +742,7 @@ async fn reports_completed_updates_when_a_later_update_fails() {
         }
         let mut updated = updated.lock().unwrap();
         *updated += 1;
-        (*updated == 2).then(|| Err(GithubError::new("update failed", 502)))
+        (*updated == 2).then(|| Err(ForgeError::new("update failed", 502)))
     });
     let err = export(&github, vec![t("k").build(), t("a").line(8).build()]).await.unwrap_err();
     assert_eq!(

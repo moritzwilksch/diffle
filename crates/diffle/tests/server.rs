@@ -19,7 +19,7 @@ const BODY_ROUTES: &[(&str, &str)] = &[
     ("PUT", "/api/viewed"),
     ("PUT", "/api/viewed/bulk"),
     ("PUT", "/api/config"),
-    ("POST", "/api/github/export"),
+    ("POST", "/api/forge/export"),
     ("POST", "/api/lsp/definition"),
     ("POST", "/api/lsp/type-definition"),
     ("POST", "/api/lsp/hover"),
@@ -101,7 +101,7 @@ async fn validates_fields() {
         ("PUT", "/api/config", json!({ "contextLines": 10001 })),
         ("PUT", "/api/viewed/bulk", json!({ "entries": [{ "path": "a", "blob": "", "viewed": true }, null] })),
         ("PUT", "/api/viewed", json!({ "path": "a", "blob": "", "viewed": "true" })),
-        ("POST", "/api/github/export", json!({ "threadIds": [1] })),
+        ("POST", "/api/forge/export", json!({ "threadIds": [1] })),
         ("POST", "/api/threads/missing/replies", json!({ "body": "  " })),
         ("PATCH", "/api/threads/missing/messages/missing", json!({ "body": 1 })),
         ("PUT", "/api/threads/missing/resolved", json!({ "resolved": "false" })),
@@ -148,7 +148,7 @@ async fn does_not_clear_threads_for_an_invalid_stale_filter() {
 async fn serves_repository_identity_as_github_metadata() {
     let s = TestServer::start().await;
     let version = s.get("/api/snapshot").await.json()["version"].clone();
-    let r = s.get("/api/github").await;
+    let r = s.get("/api/forge").await;
     assert_eq!(r.status, 200, "{}", r.body);
     let metadata = r.json();
     assert_eq!(

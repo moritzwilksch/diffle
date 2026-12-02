@@ -91,7 +91,7 @@ const KEYMAP: Record<string, Action> = {
     const path = currentPath(s);
     if (!s.fileView && path) void s.openFullFile(path);
   },
-  o: (s) => s.setGithubMenuOpen(!s.githubMenuOpen),
+  o: (s) => s.setForgeMenuOpen(!s.forgeMenuOpen),
   m: (s) => s.setModeMenuOpen(!s.modeMenuOpen),
   '<': (s) => s.stepCommit(-1),
   '>': (s) => s.stepCommit(1),

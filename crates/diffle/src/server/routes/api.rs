@@ -27,7 +27,7 @@ pub fn routes() -> Router<Arc<ApiDeps>> {
         .route("/api/iterations/{n}", delete(delete_iteration))
         .route("/api/review", post(enter))
         .route("/api/view", put(show))
-        .route("/api/github", get(github))
+        .route("/api/forge", get(forge_metadata))
         .route("/api/permalink", post(permalink))
         .route("/api/refs", get(refs))
         .route("/api/last-commits-preview", get(last_commits_preview))
@@ -83,9 +83,9 @@ async fn show(State(d): State<Arc<ApiDeps>>, raw: Bytes) -> ApiResult {
 }
 
 /// The pull request the current snapshot belongs to, as far as GitHub and the remotes tell.
-async fn github(State(d): State<Arc<ApiDeps>>) -> ApiResult {
+async fn forge_metadata(State(d): State<Arc<ApiDeps>>) -> ApiResult {
     let snap = d.session.snapshotter()?.current().await?;
-    Ok(Json(d.session.github_metadata(&snap).await?).into_response())
+    Ok(Json(d.session.pull_request_metadata(&snap).await?).into_response())
 }
 
 /// A link to lines of the current snapshot on origin's forge; local refs only, never the network.

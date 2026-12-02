@@ -39,22 +39,22 @@ impl GitError {
     }
 }
 
-/// A GitHub precondition the user can fix (no token, no pull request, wrong mode) or a GitHub
+/// A forge precondition the user can fix (no token, no pull request, wrong mode) or a forge
 /// failure, with the status the API answers it with: 400 for bad input, 409 for something to fix
-/// first, 502 when GitHub refused or did not answer.
+/// first, 502 when the forge refused or did not answer.
 #[derive(Debug, Error, Clone)]
 #[error("{message}")]
-pub struct GithubError {
+pub struct ForgeError {
     pub message: String,
     pub status: u16,
 }
 
-impl GithubError {
+impl ForgeError {
     pub fn new(message: impl Into<String>, status: u16) -> Self {
         Self { message: message.into(), status }
     }
 
-    /// Something to fix before GitHub can help: the default.
+    /// Something to fix before the forge can help: the default.
     pub fn conflict(message: impl Into<String>) -> Self {
         Self::new(message, 409)
     }
@@ -69,7 +69,7 @@ pub enum Error {
     #[error("{0}")]
     Revspec(String),
     #[error(transparent)]
-    Github(#[from] GithubError),
+    Forge(#[from] ForgeError),
     /// A thread or message id that names nothing.
     #[error("not found: {0}")]
     NotFound(String),

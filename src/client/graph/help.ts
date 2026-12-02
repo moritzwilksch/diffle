@@ -28,7 +28,7 @@ export const GRAPH_HELP: HelpSection[][] = [
         ['⌘/Ctrl+Shift+e', 'focus the file tree'],
         ['⌘/Ctrl+p', 'search files by name'],
         ['t', 'cycle theme'],
-        ['o', 'GitHub repository and pull request'],
+        ['o', '{forge} repository and pull request'],
         ['m, then 1–6', 'open the mode picker and choose an entry'],
       ],
     },

@@ -5,17 +5,16 @@ use crate::common;
 use std::sync::Arc;
 
 use common::pr::Fixture;
-use common::{Recorder, TestRepo, revspec};
+use common::{Recorder, TestRepo, revspec, tokenless};
+use diffle::forge::Forge;
 use diffle::git::{GitRepo, Touched};
-use diffle::github::client::GithubClient;
-use diffle::github::hosts::{Github, GithubInstance};
 use diffle::protocol::{EnterRequest, FollowRefs, RangeView, comparison_label, follows_checkout};
 use diffle::session::{Session, SessionOptions};
 
-fn session(repo: GitRepo, github: Github, checkout: bool) -> Arc<Session> {
+fn session(repo: GitRepo, forge: Arc<dyn Forge>, checkout: bool) -> Arc<Session> {
     let opts = SessionOptions {
         watch: false,
-        github,
+        forge,
         context: 3,
         follow_refs: FollowRefs::Off,
         checkout,
@@ -43,7 +42,7 @@ fn head(t: &TestRepo) -> String {
 #[tokio::test]
 async fn switches_to_a_local_branch_on_the_new_side() {
     let t = branches();
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     let snap = s.start(s.resolve(revspec(&["main...feat"])).await.unwrap()).await.unwrap();
     assert_eq!(head(&t), "feat");
     assert!(follows_checkout(&snap), "the snapshot sees its new side checked out");
@@ -61,7 +60,7 @@ async fn detaches_at_a_remote_branch() {
     let feat = t.git(&["rev-parse", "feat"]);
     t.git(&["update-ref", "refs/remotes/origin/feat", &feat]);
     t.git(&["branch", "-q", "-D", "feat"]);
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     s.start(s.resolve(revspec(&["main...origin/feat"])).await.unwrap()).await.unwrap();
     assert_eq!(head(&t), "HEAD");
     assert_eq!(t.git(&["rev-parse", "HEAD"]), feat);
@@ -71,7 +70,7 @@ async fn detaches_at_a_remote_branch() {
 async fn leaves_a_dirty_worktree_alone() {
     let t = branches();
     t.write("a.txt", "edited\n");
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     let snap = s.start(s.resolve(revspec(&["main...feat"])).await.unwrap()).await.unwrap();
     assert_eq!(head(&t), "main");
     assert!(!follows_checkout(&snap), "no language servers without the checkout");
@@ -87,7 +86,7 @@ async fn detaches_at_a_commit_a_tag_or_an_expression() {
     let t = branches();
     let (main, feat) = (t.git(&["rev-parse", "main"]), t.git(&["rev-parse", "feat"]));
     t.git(&["tag", "v1", "main"]);
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     let at = |t: &TestRepo| (head(t), t.git(&["rev-parse", "HEAD"]));
     let snap = s.start(s.resolve(revspec(&["feat^!"])).await.unwrap()).await.unwrap();
     assert_eq!(at(&t), ("HEAD".to_owned(), feat.clone()));
@@ -105,7 +104,7 @@ async fn detaches_at_a_commit_a_tag_or_an_expression() {
 #[tokio::test]
 async fn stays_put_when_turned_off() {
     let t = branches();
-    let s = session(t.open().await, Github::tokenless(), false);
+    let s = session(t.open().await, tokenless(), false);
     s.start(s.resolve(revspec(&["main...feat"])).await.unwrap()).await.unwrap();
     assert_eq!(head(&t), "main");
 }
@@ -113,9 +112,7 @@ async fn stays_put_when_turned_off() {
 #[tokio::test]
 async fn detaches_at_a_pull_requests_head() {
     let f = Fixture::new();
-    let github =
-        Github { instance: GithubInstance::github_com(), client: Some(Arc::new(f.github()) as Arc<dyn GithubClient>) };
-    let s = session(f.repo().await, github, true);
+    let s = session(f.repo().await, f.github().forge(), true);
     let snap = s.start(s.resolve(EnterRequest::Pr { pr: Some("7".into()) }).await.unwrap()).await.unwrap();
     let git = |args: &[&str]| common::git_in(&f.local, args);
     assert_eq!(git(&["rev-parse", "--abbrev-ref", "HEAD"]), "HEAD");
@@ -129,7 +126,7 @@ async fn detaches_at_a_branch_another_worktree_holds() {
     let feat = t.git(&["rev-parse", "feat"]);
     let other = tempfile::tempdir().unwrap();
     t.git(&["worktree", "add", "-q", &other.path().join("feat").to_string_lossy(), "feat"]);
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     let snap = s.start(s.resolve(revspec(&["main...feat"])).await.unwrap()).await.unwrap();
     assert_eq!((head(&t), t.git(&["rev-parse", "HEAD"])), ("HEAD".to_owned(), feat));
     assert!(follows_checkout(&snap));
@@ -144,7 +141,7 @@ async fn leaves_the_checkout_alone_when_an_untracked_file_is_in_the_way() {
     t.commit("b on feat");
     t.git(&["checkout", "-q", "main"]);
     t.write("b.txt", "mine\n");
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     let snap = s.start(s.resolve(revspec(&["main...feat"])).await.unwrap()).await.unwrap();
     assert_eq!(head(&t), "main");
     assert!(!follows_checkout(&snap));
@@ -156,7 +153,7 @@ async fn follows_moved_refs_on_reload_unless_the_reviewer_moved_head() {
     let t = branches();
     let remote = |t: &TestRepo| t.git(&["update-ref", "refs/remotes/origin/feat", "feat"]);
     remote(&t);
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     s.start(s.resolve(revspec(&["main...origin/feat"])).await.unwrap()).await.unwrap();
     // A push arrives: the remote branch moves past the detached HEAD.
     t.git(&["checkout", "-q", "feat"]);
@@ -178,7 +175,7 @@ async fn follows_moved_refs_on_reload_unless_the_reviewer_moved_head() {
 async fn puts_the_checkout_back_on_close() {
     let t = branches();
     t.git(&["checkout", "-q", "-b", "other", "main"]);
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     s.start(s.resolve(revspec(&["main...feat"])).await.unwrap()).await.unwrap();
     s.enter(revspec(&["feat..main"])).await.unwrap();
     assert_eq!(head(&t), "main");
@@ -193,7 +190,7 @@ async fn puts_the_checkout_back_on_close() {
 #[tokio::test]
 async fn leaves_the_checkout_where_the_reviewer_left_it() {
     let t = branches();
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     s.start(s.resolve(revspec(&["main...feat"])).await.unwrap()).await.unwrap();
     // Uncommitted work would be carried onto main.
     t.write("a.txt", "fixing in place\n");
@@ -203,7 +200,7 @@ async fn leaves_the_checkout_where_the_reviewer_left_it() {
     // Switched away by hand: theirs to keep.
     let t = branches();
     t.git(&["branch", "-q", "elsewhere", "main"]);
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     s.start(s.resolve(revspec(&["main...feat"])).await.unwrap()).await.unwrap();
     t.git(&["checkout", "-q", "elsewhere"]);
     s.close().await;
@@ -215,7 +212,7 @@ async fn puts_a_detached_head_back() {
     let t = branches();
     let main = t.git(&["rev-parse", "main"]);
     t.git(&["checkout", "-q", "--detach", "main"]);
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     s.start(s.resolve(revspec(&["main...feat"])).await.unwrap()).await.unwrap();
     assert_eq!(head(&t), "feat");
     s.close().await;
@@ -257,7 +254,7 @@ async fn lists_a_typechange_as_one_change() {
 #[tokio::test]
 async fn keeps_a_range_named_after_head_on_where_the_reviewer_left_it() {
     let t = branches();
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     let snap = s.start(s.resolve(revspec(&["HEAD..feat"])).await.unwrap()).await.unwrap();
     assert_eq!(head(&t), "feat");
     assert_eq!(snap.changed.len(), 1, "still main..feat, not feat..feat");
@@ -279,7 +276,7 @@ fn on_feat() -> (TestRepo, String) {
 #[tokio::test]
 async fn checks_out_a_focused_commit_and_the_range_again() {
     let (t, first) = on_feat();
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     s.start(s.resolve(revspec(&["main...HEAD"])).await.unwrap()).await.unwrap();
     let snap = s.show(RangeView::Commit { sha: first.clone() }).await.unwrap();
     assert_eq!((head(&t), t.git(&["rev-parse", "HEAD"])), ("HEAD".to_owned(), first));
@@ -293,7 +290,7 @@ async fn checks_out_a_focused_commit_and_the_range_again() {
 #[tokio::test]
 async fn checks_out_a_focused_commit_of_a_range_ending_at_the_worktree_and_comes_back() {
     let (t, first) = on_feat();
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     let whole = s.start(s.resolve(revspec(&["main"])).await.unwrap()).await.unwrap();
     assert_eq!(whole.new_sha, "worktree");
     let snap = s.show(RangeView::Commit { sha: first.clone() }).await.unwrap();
@@ -313,7 +310,7 @@ async fn checks_out_a_focused_commit_of_a_range_ending_at_the_worktree_and_comes
 async fn leaves_a_dirty_worktrees_focused_commit_unchecked_out() {
     let (t, first) = on_feat();
     t.write("a.txt", "edited\n");
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     s.start(s.resolve(revspec(&["main"])).await.unwrap()).await.unwrap();
     let snap = s.show(RangeView::Commit { sha: first }).await.unwrap();
     assert_eq!(head(&t), "feat");
@@ -324,7 +321,7 @@ async fn leaves_a_dirty_worktrees_focused_commit_unchecked_out() {
 #[tokio::test]
 async fn keys_a_direct_worktree_range_as_entered_while_its_worktree_is_pinned() {
     let (t, first) = on_feat();
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     let whole = s.start(s.resolve(revspec(&["main..worktree"])).await.unwrap()).await.unwrap();
     s.show(RangeView::Commit { sha: first.clone() }).await.unwrap();
     // Edited on the focused commit: the way back is refused, and the range shows where HEAD was left.
@@ -340,7 +337,7 @@ async fn keys_a_direct_worktree_range_as_entered_while_its_worktree_is_pinned() 
 #[tokio::test]
 async fn follows_the_reviewer_rewriting_a_focused_commit() {
     let (t, first) = on_feat();
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     s.start(s.resolve(revspec(&["main...HEAD"])).await.unwrap()).await.unwrap();
     s.show(RangeView::Commit { sha: first }).await.unwrap();
     // Amended in place: HEAD is the reviewer's again, and the range ends at it.
@@ -358,7 +355,7 @@ async fn follows_the_reviewer_rewriting_a_focused_commit() {
 #[tokio::test]
 async fn leaves_the_checkout_alone_when_the_worktree_is_the_old_side() {
     let t = branches();
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     let snap = s.start(s.resolve(revspec(&["worktree..feat"])).await.unwrap()).await.unwrap();
     assert_eq!(head(&t), "main");
     assert_eq!(snap.changed.len(), 1, "still the worktree against feat");
@@ -384,7 +381,7 @@ async fn puts_the_checkout_back_past_a_submodule_the_switch_left_behind() {
     t.git(&["checkout", "-q", "main"]);
     t.git(&["submodule", "update", "-q"]);
 
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     s.start(s.resolve(revspec(&["main...feat"])).await.unwrap()).await.unwrap();
     assert_eq!(head(&t), "feat");
     // The switch kept the submodule on main's commit, which feat's recorded commit is not.
@@ -400,7 +397,7 @@ async fn keeps_a_previous_branch_naming_the_reviewers() {
     t.write("b.txt", "old\n");
     t.commit("old");
     t.git(&["checkout", "-q", "main"]);
-    let s = session(t.open().await, Github::tokenless(), true);
+    let s = session(t.open().await, tokenless(), true);
     let snap = s.start(s.resolve(revspec(&["feat..@{-1}"])).await.unwrap()).await.unwrap();
     assert_eq!(head(&t), "old");
     assert_eq!(comparison_label(&snap.review), "feat..@{-1}");

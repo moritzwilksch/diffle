@@ -8,7 +8,7 @@ import type { LspLogEntry, LspServerStatus, LspStatus } from '@/shared/protocol.
 const { state } = vi.hoisted(() => ({
   state: {
     snapshot: null,
-    github: { status: 'idle' },
+    forge: { status: 'idle' },
     lsp: { enabled: true, servers: [], missing: [] } as LspStatus,
     lspLogs: {} as Record<string, { seq: number; entries: LspLogEntry[] }>,
     watchLspLog: () => {},

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
-  GithubMetadata,
+  ForgeMetadata,
   ChangedFile,
   CommentThread,
   GraphResponse,
@@ -59,7 +59,7 @@ function deferred<T>(): Deferred<T> {
 const list = (threads: CommentThread[] = []): ThreadList => ({ commentKey: 'k', threads, checks: [] });
 
 const api = {
-  github: vi.fn(),
+  forge: vi.fn(),
   snapshot: vi.fn(),
   threads: vi.fn(async (): Promise<ThreadList> => list()),
   viewed: vi.fn(async (): Promise<ViewedEntry[]> => []),
@@ -71,6 +71,7 @@ const api = {
     blame: 'inline',
     lspCommands: { python: 'pyrefly lsp' },
     githubHosts: {},
+    gitlabHosts: {},
   })),
   lspStatus: vi.fn(async (): Promise<LspStatus> => LSP_OFF),
   lspLog: vi.fn(async (): Promise<LspLogResponse> => ({ entries: [] })),
@@ -93,7 +94,7 @@ const api = {
   setViewed: vi.fn(),
   setViewedBulk: vi.fn(),
   saveConfig: vi.fn(),
-  exportToGithub: vi.fn(),
+  exportReview: vi.fn(),
 };
 vi.mock('@/client/api.js', () => ({ api }));
 const { blocksSymbol } = vi.hoisted(() => ({ blocksSymbol: vi.fn() }));
@@ -150,8 +151,9 @@ function snap(version: number, key: string, tree: string[] = ['a.txt', 'b.txt'])
 
 beforeEach(() => {
   vi.clearAllMocks();
-  api.github.mockReset().mockImplementation(async () => ({
+  api.forge.mockReset().mockImplementation(async () => ({
     version: useStore.getState().snapshot?.version,
+    forge: 'GitHub',
     repository: 'o/r',
     repositoryUrl: 'https://github.com/o/r',
     pullRequest: null,
@@ -833,6 +835,7 @@ describe('client transitions', () => {
         blame: 'inline',
         lspCommands: {},
         githubHosts: {},
+        gitlabHosts: {},
       },
       lsp: LSP_OFF,
     });
@@ -846,6 +849,7 @@ describe('client transitions', () => {
       blame: 'inline',
       lspCommands: {},
       githubHosts: {},
+      gitlabHosts: {},
     });
     api.lspStatus.mockResolvedValueOnce(lspStatus('ready'));
     const boot = useStore.getState().boot();
@@ -1000,19 +1004,19 @@ describe('client transitions', () => {
       ...over,
     });
     useStore.setState({ toast: null });
-    api.exportToGithub.mockResolvedValueOnce(res({ posted: 2 }));
-    expect(await useStore.getState().exportToGithub()).toBe('added');
-    api.exportToGithub.mockResolvedValueOnce(res({ updated: 1 }));
-    expect(await useStore.getState().exportToGithub()).toBe('updated');
+    api.exportReview.mockResolvedValueOnce(res({ posted: 2 }));
+    expect(await useStore.getState().exportReview()).toBe('added');
+    api.exportReview.mockResolvedValueOnce(res({ updated: 1 }));
+    expect(await useStore.getState().exportReview()).toBe('updated');
     // Re-exporting an unchanged thread is the expected answer, not a warning.
-    api.exportToGithub.mockResolvedValueOnce(res({ skipped: [{ id: 't', reason: 'already in the review' }] }));
-    expect(await useStore.getState().exportToGithub(['t'])).toBe('unchanged');
+    api.exportReview.mockResolvedValueOnce(res({ skipped: [{ id: 't', reason: 'already in the review' }] }));
+    expect(await useStore.getState().exportReview(['t'])).toBe('unchanged');
     expect(useStore.getState().toast).toBeNull();
-    api.exportToGithub.mockResolvedValueOnce(res({ posted: 1, skipped: [{ id: 's', reason: 'stale' }] }));
-    expect(await useStore.getState().exportToGithub()).toBe('added');
+    api.exportReview.mockResolvedValueOnce(res({ posted: 1, skipped: [{ id: 's', reason: 'stale' }] }));
+    expect(await useStore.getState().exportReview()).toBe('added');
     expect(useStore.getState().toast).toMatch(/Skipped 1 of 2 \(stale\)/);
-    api.exportToGithub.mockRejectedValueOnce(new Error('nope'));
-    expect(await useStore.getState().exportToGithub()).toBeNull();
+    api.exportReview.mockRejectedValueOnce(new Error('nope'));
+    expect(await useStore.getState().exportReview()).toBeNull();
     expect(useStore.getState().toast).toMatch(/nope/);
   });
 
@@ -1942,6 +1946,7 @@ describe('request ownership', () => {
       blame: 'inline',
       lspCommands: {},
       githubHosts: {},
+      gitlabHosts: {},
     });
     const load = deferred<UserConfig>();
     const save = deferred<UserConfig>();
@@ -2264,76 +2269,80 @@ describe('jumplist', () => {
 
 describe('asynchronous GitHub metadata', () => {
   it('renders the comparison and local repository while PR lookup is pending', async () => {
-    const lookup = deferred<GithubMetadata>();
-    api.github.mockReturnValueOnce(lookup.promise);
+    const lookup = deferred<ForgeMetadata>();
+    api.forge.mockReturnValueOnce(lookup.promise);
     api.snapshot.mockResolvedValueOnce(snap(1, 'first'));
     await useStore.getState().boot();
     expect(useStore.getState().snapshot?.version).toBe(1);
-    expect(useStore.getState().github.status).toBe('loading');
+    expect(useStore.getState().forge.status).toBe('loading');
     lookup.resolve({
       version: 1,
+      forge: 'GitHub',
       repository: 'o/r',
       repositoryUrl: 'https://github.com/o/r',
       pullRequest: null,
       reason: 'No PR',
     });
-    await vi.waitFor(() => expect(useStore.getState().github.status).toBe('ready'));
+    await vi.waitFor(() => expect(useStore.getState().forge.status).toBe('ready'));
   });
 
   it('discards a slow lookup after another comparison has loaded', async () => {
-    const old = deferred<GithubMetadata>();
-    api.github.mockReturnValueOnce(old.promise);
+    const old = deferred<ForgeMetadata>();
+    api.forge.mockReturnValueOnce(old.promise);
     api.snapshot.mockResolvedValueOnce(snap(1, 'first'));
     await useStore.getState().boot();
     api.enter.mockResolvedValueOnce(snap(2, 'second'));
     await useStore.getState().enter({ kind: 'revspec', args: ['main'] });
-    await vi.waitFor(() => expect(useStore.getState().github.data?.version).toBe(2));
+    await vi.waitFor(() => expect(useStore.getState().forge.data?.version).toBe(2));
     old.resolve({
       version: 1,
+      forge: 'GitHub',
       repository: 'o/r',
       repositoryUrl: 'https://github.com/o/r',
       pullRequest: null,
       reason: null,
     });
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    expect(useStore.getState().github.data).toMatchObject({ version: 2, reason: 'No matching pull request' });
+    expect(useStore.getState().forge.data).toMatchObject({ version: 2, reason: 'No matching pull request' });
   });
 });
 
 it('recovers GitHub lookup for the existing comparison after a failed switch', async () => {
-  const pending = deferred<GithubMetadata>();
-  api.github.mockReturnValueOnce(pending.promise);
+  const pending = deferred<ForgeMetadata>();
+  api.forge.mockReturnValueOnce(pending.promise);
   api.snapshot.mockResolvedValueOnce(snap(1, 'first'));
   await useStore.getState().boot();
-  expect(useStore.getState().github.status).toBe('loading');
+  expect(useStore.getState().forge.status).toBe('loading');
   api.enter.mockRejectedValueOnce(new Error('unknown revision'));
   await useStore.getState().enter({ kind: 'revspec', args: ['missing'] });
-  await vi.waitFor(() => expect(useStore.getState().github.status).toBe('ready'));
-  expect(useStore.getState().github.data?.version).toBe(1);
+  await vi.waitFor(() => expect(useStore.getState().forge.status).toBe('ready'));
+  expect(useStore.getState().forge.data?.version).toBe(1);
   pending.resolve({
     version: 1,
+    forge: 'GitHub',
     repository: 'o/r',
     repositoryUrl: 'https://github.com/o/r',
     pullRequest: null,
     reason: null,
   });
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
-  expect(useStore.getState().github.data?.reason).toBe('No matching pull request');
+  expect(useStore.getState().forge.data?.reason).toBe('No matching pull request');
 });
 
 it('discards metadata for a newer server snapshot without changing the displayed comparison', async () => {
   api.snapshot.mockResolvedValueOnce(snap(1, 'first'));
-  api.github.mockResolvedValueOnce({
+  api.forge.mockResolvedValueOnce({
     version: 2,
+    forge: 'GitHub',
     repository: 'o/r',
     repositoryUrl: 'https://github.com/o/r',
     pullRequest: null,
     reason: null,
   });
   await useStore.getState().boot();
-  await vi.waitFor(() => expect(useStore.getState().github.status).toBe('idle'));
+  await vi.waitFor(() => expect(useStore.getState().forge.status).toBe('idle'));
   expect(useStore.getState().snapshot?.version).toBe(1);
-  expect(useStore.getState().github.data).toBeUndefined();
+  expect(useStore.getState().forge.data).toBeUndefined();
 });
 
 describe('change graph', () => {

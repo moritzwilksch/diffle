@@ -2,7 +2,7 @@
 mod blame;
 mod checkout;
 mod files;
-mod github;
+mod forge;
 mod refresh;
 mod transitions;
 mod watch;
@@ -18,8 +18,8 @@ use tokio::sync::{mpsc, oneshot, watch as signal};
 use crate::comments::CommentStore;
 use crate::comments::activity::{ActivityLog, Change};
 use crate::error::{Error, Result};
+use crate::forge::Forge;
 use crate::git::GitRepo;
-use crate::github::hosts::Github;
 use crate::mode::head::HeadPin;
 use crate::protocol::{
     CommentAuthor, FollowRefs, Live, Moved, RangeView, Review, ServerMessage, Snapshot, shown_iterations,
@@ -36,9 +36,9 @@ pub trait Broadcaster: Send + Sync {
 
 pub struct SessionOptions {
     pub watch: bool,
-    /// Where GitHub is, deciding comment keys of ranges on its remotes; without a client (no
-    /// token), pull request lookup and export are off.
-    pub github: Github,
+    /// The run's forge, deciding comment keys of ranges on its remotes; without a token, pull
+    /// request lookup and export are off.
+    pub forge: Arc<dyn Forge>,
     /// Context lines for patches: `--context`, else the user config. Changed at runtime via `set_context`.
     pub context: u32,
     /// What a review between refs does when one moves. The user config; `set_follow_refs` changes it.
@@ -67,7 +67,7 @@ struct Active {
 
 type Job = BoxFuture<'static, ()>;
 type Discovery =
-    (Arc<Snapshot>, std::time::Instant, Shared<BoxFuture<'static, Result<crate::protocol::GithubMetadata>>>);
+    (Arc<Snapshot>, std::time::Instant, Shared<BoxFuture<'static, Result<crate::protocol::ForgeMetadata>>>);
 type Listener = Box<dyn Fn(&Arc<Snapshot>) + Send + Sync>;
 type Pending = Shared<BoxFuture<'static, ()>>;
 
@@ -109,11 +109,11 @@ pub struct Session {
     moved_checkout: Mutex<Option<checkout::MovedCheckout>>,
     /// What HEAD names in a review while `moved_checkout` holds it elsewhere.
     head: HeadPin,
-    github: Github,
+    forge: Arc<dyn Forge>,
     /// The latest pull request discovery: its snapshot, when it goes stale, and the shared lookup.
     discovered: Mutex<Option<Discovery>>,
     /// Exports one at a time, so two overlapping ones cannot add the same thread twice.
-    exporter: crate::github::review::GithubExporter,
+    exporter: crate::forge::review::ReviewExporter,
     context: Mutex<u32>,
     follow_refs: Mutex<FollowRefs>,
     version: AtomicI64,
@@ -144,9 +144,9 @@ impl Session {
             checkout: AtomicBool::new(opts.checkout),
             moved_checkout: Mutex::new(None),
             head: HeadPin::default(),
-            github: opts.github,
+            forge: opts.forge,
             discovered: Mutex::new(None),
-            exporter: crate::github::review::GithubExporter::default(),
+            exporter: crate::forge::review::ReviewExporter::default(),
             context: Mutex::new(opts.context),
             follow_refs: Mutex::new(opts.follow_refs),
             version: AtomicI64::new(0),
@@ -244,8 +244,8 @@ impl Session {
         *self.context.lock().unwrap()
     }
 
-    pub fn github(&self) -> &Github {
-        &self.github
+    pub fn forge(&self) -> &Arc<dyn Forge> {
+        &self.forge
     }
 
     /// Whether moved refs recompute the review, as worktree edits always do, or only announce themselves.
