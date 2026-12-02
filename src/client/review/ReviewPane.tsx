@@ -104,11 +104,13 @@ async function loadDiffFiles(fileDiff: FileDiffMetadata): Promise<FileDiffLoaded
   return { oldFile: { name: oldPath, contents: oldRes.contents, cacheKey: `${oldPath}@old@${Date.now()}` }, newFile };
 }
 
+type CollapsedContextProbe = { isLineInCollapsedContext(line: number): boolean };
+
 /** Tell the cursor model which context lines item `id`'s renderer shows, so j / k walk them. */
-function reportRevealed(id: string, fileDiff: FileDiffMetadata, renderer: { isLineRenderable(line: number): boolean }) {
+function reportRevealed(id: string, fileDiff: FileDiffMetadata, renderer: CollapsedContextProbe) {
   useStore.getState().setRevealed(
     id,
-    renderedContext(fileDiff, (line) => renderer.isLineRenderable(line)),
+    renderedContext(fileDiff, (line) => !renderer.isLineInCollapsedContext(line)),
   );
 }
 
@@ -512,7 +514,7 @@ export function ReviewPane() {
         inst.revealLine(reveal.line);
         // A reveal is spent once taken, so a later regeneration of the file does not replay it,
         // and one the viewer could not expand has no row to center.
-        if (!inst.isLineRenderable(reveal.line)) {
+        if (inst.isLineInCollapsedContext(reveal.line)) {
           useStore.setState({ reveal: null });
           return;
         }
@@ -809,9 +811,7 @@ export function ReviewPane() {
         _node: HTMLElement,
         _instance: unknown,
         phase: PostRenderPhase,
-        ctx:
-          | { type: 'file' }
-          | { type: 'diff'; item: CodeViewDiffItem<Annot>; instance: { isLineRenderable(line: number): boolean } },
+        ctx: { type: 'file' } | { type: 'diff'; item: CodeViewDiffItem<Annot>; instance: CollapsedContextProbe },
       ) => {
         if (phase !== 'unmount' && ctx.type === 'diff') reportRevealed(ctx.item.id, ctx.item.fileDiff, ctx.instance);
       },
