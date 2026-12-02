@@ -53,7 +53,7 @@ import {
   commentsOff,
 } from '@/client/model.js';
 import { onTextSizeChange, useRemPx } from '@/client/scale.js';
-import { CODE_THEMES, HIGHLIGHTER } from '@/client/theme.js';
+import { CODE_THEMES, DIFF_LIB, HIGHLIGHTER } from '@/client/theme.js';
 import { useStore, type CodeDraft, type Loaded, type ReviewState } from '@/client/store.js';
 import { gridColumns, useViews } from '@/client/views/state.js';
 import { installInlineWheel, revealInline } from './inline.js';
@@ -199,6 +199,7 @@ ${occurrenceCss(HIGHLIGHTS)}
 const codeViewOptions = {
   theme: CODE_THEMES,
   preferredHighlighter: HIGHLIGHTER,
+  parseDiffOptions: { preferredDiffLib: DIFF_LIB },
   loadDiffFiles,
   stickyHeaders: true,
   enableLineSelection: true,
