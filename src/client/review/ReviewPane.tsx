@@ -806,6 +806,8 @@ export function ReviewPane() {
       themeType: theme,
       diffStyle,
       overflow: lineWrap ? ('wrap' as const) : ('scroll' as const),
+      // The viewer's find panel searches only loaded rows; `/` and `g/` search whole files on the server.
+      searchOptions: { disableShortcuts: true },
       // A separator click expands context inside the viewer; the render after it is the only sign.
       onPostRender: (
         _node: HTMLElement,
