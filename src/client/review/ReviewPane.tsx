@@ -68,7 +68,7 @@ import { installSearchHighlights } from '@/client/search/highlight.js';
 import { BLAME_CSS, installBlame } from './blame.js';
 import { BLAME_GUTTER_CSS, installBlameGutter } from './blameGutter.js';
 import { installCommentHighlights } from './commentHighlights.js';
-import { installWhitespaceMarks, WHITESPACE_CSS } from './whitespace.js';
+import { markRenderedWhitespace, WHITESPACE_CSS } from './whitespace.js';
 import { CommentCard } from './CommentCard.js';
 import { CommentComposer } from './CommentComposer.js';
 import { PlaceholderBanner, type PlaceholderKind } from './PlaceholderBanner.js';
@@ -356,11 +356,6 @@ export function ReviewPane() {
     const install = blame === 'inline' ? installBlame : installBlameGutter;
     return install(() => viewerRef.current as CodeViewHandle<unknown, undefined> | null, scroller);
   }, [scroller, blame]);
-  // And the visible spaces and tabs.
-  useEffect(() => {
-    if (!scroller) return;
-    return installWhitespaceMarks(() => viewerRef.current as CodeViewHandle<unknown, undefined> | null, scroller);
-  }, [scroller]);
   // And the occurrences of the focused or hovered symbol.
   useEffect(() => {
     if (!scroller) return;
@@ -812,14 +807,17 @@ export function ReviewPane() {
       overflow: lineWrap ? ('wrap' as const) : ('scroll' as const),
       // A separator click expands context inside the viewer; the render after it is the only sign.
       onPostRender: (
-        _node: HTMLElement,
+        node: HTMLElement,
         _instance: unknown,
         phase: PostRenderPhase,
         ctx:
           | { type: 'file' }
           | { type: 'diff'; item: CodeViewDiffItem<Annot>; instance: { isLineRenderable(line: number): boolean } },
       ) => {
-        if (phase !== 'unmount' && ctx.type === 'diff') reportRevealed(ctx.item.id, ctx.item.fileDiff, ctx.instance);
+        if (phase === 'unmount') return;
+        // The visible spaces and tabs, before the new rows are first styled.
+        markRenderedWhitespace(node);
+        if (ctx.type === 'diff') reportRevealed(ctx.item.id, ctx.item.fileDiff, ctx.instance);
       },
       onLineSelectionEnd: () => {
         const sel = viewerRef.current?.getSelectedLines();
