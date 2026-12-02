@@ -375,12 +375,10 @@ export function ReviewPane() {
     onSelectionChanged(selection);
   }, [selection]);
   // The tree's selected row mirrors the file under the reader's eyes, so wheel scrolling must move it too.
-  // Not while a line or hunk is focused: the cursor names the file then, wherever the reader has scrolled
-  // to, and letting the gaze point override it made the tree flip back and forth (issue #10). Without a
-  // cursor, the active file wins while it is on screen (J onto a collapsed header pins it at the top with
-  // a stack of other headers below, and the reader is looking at it, not at whichever header happens to
-  // sit at the gaze point); otherwise the bottom-most file that has reached the gaze point, which is
-  // where every jump lands its line.
+  // The active file wins while it is on screen (J onto a collapsed header pins it at the top with a stack
+  // of other headers below, and the reader is looking at it, not at whichever header happens to sit at
+  // the gaze point); otherwise the bottom-most file that has reached the gaze point, which is where
+  // every jump lands its line.
   // Set while a jump is landing: the scroll events it produces are not the reader's, and the store
   // has already named the active file.
   const jumping = useRef(false);
@@ -410,7 +408,7 @@ export function ReviewPane() {
           drainHighlightLookahead(state);
         } else state.pending = null;
       }
-      if (jumping.current || useStore.getState().selection) return;
+      if (jumping.current) return;
       const box = scroller.getBoundingClientRect();
       const header = geometry.itemMetrics.diffHeaderHeight;
       const eye = box.top + box.height * EYE_FRACTION;
