@@ -107,6 +107,22 @@ export class MatchCache {
   }
 }
 
+/** Show item `id`'s line whole that `button`, the viewer's "Show full line" control, cuts short. */
+function expandCutLine(handle: CodeViewHandle<unknown, undefined> | null, id: string, button: HTMLElement): void {
+  const side = (key: 'additionLineNumber' | 'deletionLineNumber') => {
+    const n = Number(button.dataset[key]);
+    return Number.isInteger(n) && n > 0 ? n : undefined;
+  };
+  const rendered = handle
+    ?.getInstance()
+    ?.getRenderedItems()
+    .find((r) => r.id === id);
+  rendered?.instance.expandLine({
+    additionLineNumber: side('additionLineNumber'),
+    deletionLineNumber: side('deletionLineNumber'),
+  });
+}
+
 const supported = (): boolean => typeof CSS !== 'undefined' && 'highlights' in CSS && typeof Highlight !== 'undefined';
 
 export function installSearchHighlights(
@@ -117,6 +133,8 @@ export function installSearchHighlights(
   const cache = new MatchCache();
   // The match last scrolled into view sideways; later passes leave the reader's horizontal scroll alone.
   let revealed: SearchMatch | null = null;
+  // The match whose cut line was last expanded, so a pass before the re-render does not expand it again.
+  let expanded: SearchMatch | null = null;
   const stop = watchRenderedRows(
     viewer,
     scroller,
@@ -135,14 +153,23 @@ export function installSearchHighlights(
       const current = search.matches[search.index];
       const all: Range[] = [];
       const cur: Range[] = [];
+      let cut: { id: string; button: HTMLElement } | null = null;
       for (const { id, root } of items) {
         const path = pathFromItemId(id);
         for (const row of root.querySelectorAll<HTMLElement>('[data-line]')) {
           // Matches are new-side lines; a deleted row's text is not on disk.
           if (isDeletionRow(row)) continue;
           const here = current != null && current.path === path && Number(row.dataset.line) === current.line;
-          for (const r of cache.rangesFor(row, pattern)) (here ? cur : all).push(r);
+          const ranges = cache.rangesFor(row, pattern);
+          for (const r of ranges) (here ? cur : all).push(r);
+          const button = here && ranges.length === 0 ? row.querySelector<HTMLElement>('[data-expand-line]') : null;
+          if (button) cut = { id, button };
         }
+      }
+      // The viewer cuts a long line short; a match past the cut shows only once the line is whole.
+      if (cut && cur.length === 0 && current !== expanded) {
+        expanded = current ?? null;
+        expandCutLine(viewer(), cut.id, cut.button);
       }
       CSS.highlights.set(ALL, new Highlight(...all));
       CSS.highlights.set(CURRENT, new Highlight(...cur));

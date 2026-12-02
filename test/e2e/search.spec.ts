@@ -1,3 +1,5 @@
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { expect, test } from './fixtures.js';
 import { clickLine, fileItem, gotoFile } from './browser.js';
 
@@ -86,4 +88,37 @@ test('regression: a filename filter survives moving focus into the diff', async 
   await expect(page.locator('.codeview')).toBeFocused();
   await expect(filter).toHaveValue('ledger');
   await expect(page.locator('file-tree-container [data-item-type="file"]')).toHaveCount(2);
+});
+
+test.describe('a line the viewer cuts short', () => {
+  // An untracked file in working mode, so the fixture's history (and its pinned hashes) stay put.
+  const LONG = 'table.js';
+  const cells = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `"${prefix}${i}"`).join(',');
+  // The viewer cuts a line at 1000 characters; the needle sits past the cut.
+  const line = `export const table = [${cells('row', 150)},"NEEDLE",${cells('tail', 10)}];`;
+  const withLongLine = test.extend({
+    repo: async ({ repo }, use) => {
+      await writeFile(join(repo, LONG), `// generated\n${line}\n`);
+      await use(repo);
+    },
+  });
+  withLongLine.use({ revs: ['working'] });
+
+  withLongLine('a search landing past the cut shows the line whole and marks the match', async ({ page }) => {
+    expect(line.indexOf('NEEDLE')).toBeGreaterThan(1000);
+    await gotoFile(page, LONG);
+    const item = await fileItem(page, LONG);
+    const showFull = item.getByRole('button', { name: 'Show full line' });
+    await expect(showFull).toHaveCount(1);
+    await page.keyboard.press('/');
+    const search = page.locator('[data-content-search]');
+    await search.fill('NEEDLE');
+    await search.press('Enter');
+    await expect(page.getByText(/^1 \/ 1$/)).toBeVisible();
+    await expect(showFull).toHaveCount(0);
+    await expect
+      .poll(() => page.evaluate(() => [...(CSS.highlights.get('diffle-search-current') ?? [])].map(String)))
+      .toEqual(['NEEDLE']);
+    await expect(item).toHaveScreenshot('long-line-match.png');
+  });
 });
