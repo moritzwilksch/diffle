@@ -13,6 +13,9 @@ export const CODE_THEMES: ThemesType = { light: 'github-light-high-contrast', da
  * names none loads Shiki. It needs WebAssembly SIMD, which every engine that parses the bundle has.
  */
 export const HIGHLIGHTER = 'highlights' as const;
+
+/** The word-diff engine every renderer names: WebAssembly, several times faster than jsdiff, which it falls back to. */
+export const DIFF_LIB = '@pierre/patches' as const;
 const KEY = 'diffle:theme';
 
 export function readTheme(): ThemeChoice {

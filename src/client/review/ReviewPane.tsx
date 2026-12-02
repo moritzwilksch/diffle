@@ -53,7 +53,7 @@ import {
   commentsOff,
 } from '@/client/model.js';
 import { onTextSizeChange, useRemPx } from '@/client/scale.js';
-import { CODE_THEMES, HIGHLIGHTER } from '@/client/theme.js';
+import { CODE_THEMES, DIFF_LIB, HIGHLIGHTER } from '@/client/theme.js';
 import { useStore, type CodeDraft, type Loaded, type ReviewState } from '@/client/store.js';
 import { gridColumns, useViews } from '@/client/views/state.js';
 import { installInlineWheel, revealInline } from './inline.js';
@@ -104,11 +104,13 @@ async function loadDiffFiles(fileDiff: FileDiffMetadata): Promise<FileDiffLoaded
   return { oldFile: { name: oldPath, contents: oldRes.contents, cacheKey: `${oldPath}@old@${Date.now()}` }, newFile };
 }
 
+type CollapsedContextProbe = { isLineInCollapsedContext(line: number): boolean };
+
 /** Tell the cursor model which context lines item `id`'s renderer shows, so j / k walk them. */
-function reportRevealed(id: string, fileDiff: FileDiffMetadata, renderer: { isLineRenderable(line: number): boolean }) {
+function reportRevealed(id: string, fileDiff: FileDiffMetadata, renderer: CollapsedContextProbe) {
   useStore.getState().setRevealed(
     id,
-    renderedContext(fileDiff, (line) => renderer.isLineRenderable(line)),
+    renderedContext(fileDiff, (line) => !renderer.isLineInCollapsedContext(line)),
   );
 }
 
@@ -197,6 +199,7 @@ ${occurrenceCss(HIGHLIGHTS)}
 const codeViewOptions = {
   theme: CODE_THEMES,
   preferredHighlighter: HIGHLIGHTER,
+  parseDiffOptions: { preferredDiffLib: DIFF_LIB },
   loadDiffFiles,
   stickyHeaders: true,
   enableLineSelection: true,
@@ -512,7 +515,7 @@ export function ReviewPane() {
         inst.revealLine(reveal.line);
         // A reveal is spent once taken, so a later regeneration of the file does not replay it,
         // and one the viewer could not expand has no row to center.
-        if (!inst.isLineRenderable(reveal.line)) {
+        if (inst.isLineInCollapsedContext(reveal.line)) {
           useStore.setState({ reveal: null });
           return;
         }
@@ -804,14 +807,14 @@ export function ReviewPane() {
       themeType: theme,
       diffStyle,
       overflow: lineWrap ? ('wrap' as const) : ('scroll' as const),
+      // The viewer's find panel searches only loaded rows; `/` and `g/` search whole files on the server.
+      searchOptions: { disableShortcuts: true },
       // A separator click expands context inside the viewer; the render after it is the only sign.
       onPostRender: (
         _node: HTMLElement,
         _instance: unknown,
         phase: PostRenderPhase,
-        ctx:
-          | { type: 'file' }
-          | { type: 'diff'; item: CodeViewDiffItem<Annot>; instance: { isLineRenderable(line: number): boolean } },
+        ctx: { type: 'file' } | { type: 'diff'; item: CodeViewDiffItem<Annot>; instance: CollapsedContextProbe },
       ) => {
         if (phase !== 'unmount' && ctx.type === 'diff') reportRevealed(ctx.item.id, ctx.item.fileDiff, ctx.instance);
       },

@@ -6,7 +6,7 @@ import { highlightCode } from '@/client/lsp/highlight.js';
 import { LSP_HOVER_CSS, tokenHandlers } from '@/client/lsp/tokenEvents.js';
 import { usePrimed, type WorkerPool } from '@/client/Markdown.js';
 import { useStore } from '@/client/store.js';
-import { CODE_THEMES, HIGHLIGHTER } from '@/client/theme.js';
+import { CODE_THEMES, DIFF_LIB, HIGHLIGHTER } from '@/client/theme.js';
 import type { Place } from '@/client/tour/anchor.js';
 import type { LineRange } from '@/client/tour/document.js';
 import { jump, rangePatch } from '@/client/tour/state.js';
@@ -19,6 +19,7 @@ import { TOUR_OCCURRENCE_CSS, trackExcerpt } from './occurrences.js';
 export const ROWS_OPTIONS = {
   theme: CODE_THEMES,
   preferredHighlighter: HIGHLIGHTER,
+  parseDiffOptions: { preferredDiffLib: DIFF_LIB },
   diffStyle: 'unified',
   diffIndicators: 'classic',
   hunkSeparators: 'simple',

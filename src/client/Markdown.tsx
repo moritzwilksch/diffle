@@ -6,7 +6,7 @@ import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { HighlightedCode } from './lsp/highlight.js';
 import { useStore } from './store.js';
-import { CODE_THEMES, HIGHLIGHTER } from './theme.js';
+import { CODE_THEMES, DIFF_LIB, HIGHLIGHTER } from './theme.js';
 
 /**
  * Comment body as GitHub-flavored markdown. Raw HTML stays literal and images
@@ -136,6 +136,7 @@ function SuggestedChange({ path, quoted, source }: { path: string; quoted: strin
         // The quote spans at least one line, so an empty one is a blank line; an empty suggestion deletes.
         { name: path, contents: `${quoted}\n`, cacheKey: cacheKey('old', path, quoted) },
         { name: path, contents: source === '' ? '' : `${source}\n`, cacheKey: cacheKey('new', path, source) },
+        { preferredDiffLib: DIFF_LIB },
       ),
     [path, quoted, source],
   );
@@ -143,6 +144,7 @@ function SuggestedChange({ path, quoted, source }: { path: string; quoted: strin
     () => ({
       theme: CODE_THEMES,
       preferredHighlighter: HIGHLIGHTER,
+      parseDiffOptions: { preferredDiffLib: DIFF_LIB },
       themeType: theme,
       diffStyle: 'unified' as const,
       diffIndicators: 'classic' as const,

@@ -3,10 +3,10 @@ This page was exported from diffle. It bundles these, each under its licence, gi
 scheduler 0.28.0 (MIT)
 react 19.3.1 (MIT)
 react-dom 19.3.1 (MIT)
-lucide-react 1.71.0 (ISC)
+lucide-react 1.79.0 (ISC)
 zod 4.6.7 (MIT)
-tailwind-merge 3.7.0 (MIT)
-@pierre/diffs 1.6.4 (apache-2.0)
+tailwind-merge 3.7.1 (MIT)
+@pierre/diffs 1.7.1 (apache-2.0)
 @base-ui/utils 0.5.0 (MIT)
 @base-ui/react 1.9.0 (MIT)
 @floating-ui/utils 0.2.12 (MIT)
@@ -49,7 +49,7 @@ SOFTWARE.
 
 ========================================================================
 
-lucide-react 1.71.0
+lucide-react 1.79.0
 
 ISC License
 
@@ -123,7 +123,7 @@ SOFTWARE.
 
 ========================================================================
 
-tailwind-merge 3.7.0
+tailwind-merge 3.7.1
 
 MIT License
 
@@ -149,7 +149,7 @@ SOFTWARE.
 
 ========================================================================
 
-@pierre/diffs 1.6.4
+@pierre/diffs 1.7.1
 
 Apache License
                            Version 2.0, January 2004

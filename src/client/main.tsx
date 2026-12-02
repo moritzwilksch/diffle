@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
 import './styles.css';
 import { applyTextSize, readTextSize } from './scale.js';
-import { applyTheme, CODE_THEMES, HIGHLIGHTER, readTheme } from './theme.js';
+import { applyTheme, CODE_THEMES, DIFF_LIB, HIGHLIGHTER, readTheme } from './theme.js';
 
 // Apply the saved theme and text size before first paint.
 applyTheme(readTheme());
@@ -20,7 +20,12 @@ createRoot(document.getElementById('root')!).render(
     <WorkerPoolContextProvider
       poolOptions={{ poolSize, workerFactory: () => new Worker(diffsWorker, { type: 'module' }) }}
       // useTokenTransformer: token spans get hit-test data so symbol clicks work; the pool's options win over the viewer's.
-      highlighterOptions={{ preferredHighlighter: HIGHLIGHTER, useTokenTransformer: true, theme: CODE_THEMES }}
+      highlighterOptions={{
+        preferredHighlighter: HIGHLIGHTER,
+        preferredDiffLib: DIFF_LIB,
+        useTokenTransformer: true,
+        theme: CODE_THEMES,
+      }}
     >
       <App />
     </WorkerPoolContextProvider>
