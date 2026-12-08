@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from './fixtures.js';
-import { activePath, gotoFile, selectLines } from './browser.js';
+import { activePath, gotoFile, header, selectLines } from './browser.js';
 import { pushTour, readPrompt, readThreads, REPO_ROOT, runCli, seedReply, seedThreads, waitForLsp } from './server.js';
 import type { Page } from '@playwright/test';
 
@@ -300,6 +300,32 @@ test.describe('the tour', () => {
     );
     expect([back, later]).toEqual([left, left]);
     await expect(contents.getByRole('button', { name: /Unmatched refunds/ })).toHaveAttribute('aria-current', 'step');
+  });
+
+  test('a file picked in the tree leaves the tour for the diff; Ctrl+o returns, and D leaves from the tree too', async ({
+    page,
+    diffle,
+  }) => {
+    await pushTour(diffle.url, TOUR);
+    const view = await showTour(page);
+    // A file far down the diff, whose card lands at the pane's top though the narrower tour panel widens the diff.
+    await page.locator('file-tree-container [data-item-type="file"][data-item-path="tally/refunds.py"]').click();
+    await expect(view).toBeHidden();
+    await expect.poll(() => activePath(page)).toBe('tally/refunds.py');
+    const pane = await page.locator('.codeview').boundingBox();
+    await expect
+      .poll(async () => Math.abs((await (await header(page, 'tally/refunds.py')).boundingBox())!.y - pane!.y))
+      .toBeLessThan(48);
+    await page.keyboard.press('Control+o');
+    await expect(view).toBeVisible();
+
+    // Focus handed back from the tree lands on the tour, so D reaches the keymap, not the tree's search.
+    await page.keyboard.press('ControlOrMeta+Shift+e');
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).toBe('FILE-TREE-CONTAINER');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('D');
+    await expect(view).toBeHidden();
+    await expect(page.locator('file-tree-container [data-file-tree-search-input]')).toHaveValue('');
   });
 
   test('a pushed tour opens its view; a tick, or a push while a comment is written, stays in the diff', async ({

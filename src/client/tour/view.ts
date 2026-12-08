@@ -1,5 +1,5 @@
 import { Route } from 'lucide-react';
-import type { ViewDef } from '@/client/views/state.js';
+import { showView, type ViewDef } from '@/client/views/state.js';
 import { TOUR_HELP } from './help.js';
 import { tourPlace, useTour } from './state.js';
 import { TourSide } from './Contents.js';
@@ -11,10 +11,10 @@ import { TourView } from './TourView.js';
 const LINE = 0.1;
 
 /**
- * Keys the tour leaves to the review: help, theme, the mode picker, the graph, `T` back to the diff,
- * and `yy` / `Y`, which copy every comment as the prompt.
+ * Keys the tour leaves to the review: help, theme, the mode picker, the graph, `D` / `T` back to the
+ * diff, and `yy` / `Y`, which copy every comment as the prompt.
  */
-const TOUR_PASSES = new Set(['?', 't', 'm', 'M', 'T', 'o', 'y', 'Y']);
+const TOUR_PASSES = new Set(['?', 't', 'm', 'M', 'D', 'T', 'o', 'y', 'Y']);
 
 /** The agent's guided tour of the change, which exists once an agent pushed one (`diffle tour push`). */
 export const tourView: ViewDef = {
@@ -67,4 +67,6 @@ export const tourView: ViewDef = {
     }
   },
   passes: TOUR_PASSES,
+  // The tree lists the diff's files, so picking one there means reading it in the diff.
+  pickFile: () => showView('diff'),
 };

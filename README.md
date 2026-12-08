@@ -139,7 +139,8 @@ mkdir -p ~/.claude/skills/diffle
 diffle skill > ~/.claude/skills/diffle/SKILL.md
 ```
 
-Then ask it for one. diffle opens the tour as soon as it's pushed, and `T` toggles it:
+Then ask it for one. diffle opens the tour as soon as it's pushed, and `T` toggles it. `D`, or a
+file picked in the tree, takes you back to the diff. In the tour:
 
 - `n` / `p`: next or previous section
 - `l` / `h`: step through the walk, trace, or diagram in view

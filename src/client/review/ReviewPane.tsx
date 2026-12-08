@@ -445,6 +445,9 @@ export function ReviewPane() {
     };
   }, [scroller, geometry, items, workerPool, theme]);
 
+  /** The jump last rendered; a newer one in the store has not landed yet. */
+  const lastTarget = useRef(scrollTarget);
+
   // A display toggle re-lays the rows out (split / unified, wrap, text size, the blame gutter narrowing the code,
   // the pane resizing as the tree or the side panel hides, or as a view with another panel shows) or remounts
   // the viewer (theme). Neither is navigation, so the viewport holds: the row under the pane's top edge is
@@ -453,6 +456,9 @@ export function ReviewPane() {
   // nothing to hold. A drag moves the panes' edge every frame and is left alone.
   useEffect(() => {
     const hold = () => {
+      // A jump asked for in the same update (a tree pick leaving the tour) lands after the re-layout anyway;
+      // holding the old top row would replace it.
+      if (useStore.getState().scrollTarget !== lastTarget.current) return;
       const scroller = containerRef.current;
       const items = viewerRef.current?.getInstance()?.getRenderedItems();
       if (!scroller || !items) return;
@@ -601,7 +607,6 @@ export function ReviewPane() {
   // shows it once the row is placed. Ordinary jumps never pass through here. Refs are updated in
   // the effect, not during render, since React may render a store update more than once.
   const prevTheme = useRef(theme);
-  const lastTarget = useRef(scrollTarget);
   useLayoutEffect(() => {
     const remounted = swapping.current || prevTheme.current !== theme;
     const fresh = scrollTarget !== lastTarget.current;

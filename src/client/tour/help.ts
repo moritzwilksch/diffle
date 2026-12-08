@@ -12,6 +12,7 @@ export const TOUR_HELP: HelpSection[][] = [
         ['j / k', 'scroll the page'],
         ['d / u', 'scroll half a page'],
         ['click a line range or a file', 'open it in the diff'],
+        ['click a file in the tree', 'open it in the diff'],
       ],
     },
     {
@@ -27,7 +28,7 @@ export const TOUR_HELP: HelpSection[][] = [
     {
       title: 'Review',
       rows: [
-        ['T', 'back to the diff'],
+        ['D or T', 'back to the diff'],
         ['M', 'the change graph'],
         ['Ctrl+o / Ctrl+i', 'jump back / forward in history'],
         ['⌘/Ctrl+b', 'toggle the file tree (Shift: contents and comments)'],

@@ -5,7 +5,7 @@ import { clearWordFocus, focusedWord, moveWord, moveWordToEdge, scrollCursorInli
 import { currentPath, MODE_PANES } from '@/client/model.js';
 import { remPx } from '@/client/scale.js';
 import { escapeRegex } from '@/client/search/highlight.js';
-import { activeView, panelOf, toggleView, useViews } from '@/client/views/state.js';
+import { activeView, panelOf, showView, toggleView, useViews } from '@/client/views/state.js';
 import { copyCursorPermalink } from '@/client/review/permalink.js';
 import { useStore, type ReviewState } from '@/client/store.js';
 import { nextTheme } from '@/client/theme.js';
@@ -104,6 +104,7 @@ const KEYMAP: Record<string, Action> = {
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`i${n}`, (s: ReviewState) => s.pickIteration(n)])),
   r: (s) => s.reloadIfMoved(),
   '?': (s) => s.setHelpOpen(!s.helpOpen),
+  D: () => showView('diff'),
   M: () => toggleView('graph'),
   T: () => toggleView('tour'),
 };
@@ -476,10 +477,13 @@ async function copyPath(s: ReviewState): Promise<void> {
   s.flash((await copyText(path)) ? `Copied ${path}` : 'The browser blocked clipboard access');
 }
 
-/** Move keyboard focus to the review pane, so the vim keys reach the cursor instead of the tree or a field. */
+/**
+ * Move keyboard focus to the shown view, so the keys reach it instead of the tree or a field. Blurring
+ * alone cannot take focus out of the tree's shadow root, and the covered diff cannot take it.
+ */
 export function focusReview(): void {
   (document.activeElement as HTMLElement | null)?.blur?.();
-  document.querySelector<HTMLElement>('main[tabindex]')?.focus({ preventScroll: true });
+  document.querySelector<HTMLElement>('[data-view-layer], main[tabindex]')?.focus({ preventScroll: true });
 }
 
 async function copyComments(): Promise<void> {

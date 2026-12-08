@@ -47,7 +47,7 @@ export interface ViewDef {
   escape?(inField: boolean): boolean;
   /** Ctrl/⌘+F: the view's own find, in place of the browser's. */
   find?(): void;
-  /** The reader picked `path` in the file tree again while the view shows. */
+  /** The reader picked `path` in the file tree while the view shows; the diff has opened it. */
   pickFile?(path: string): void;
 }
 

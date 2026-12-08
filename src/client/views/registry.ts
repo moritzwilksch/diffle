@@ -18,7 +18,7 @@ const diffView: ViewDef = {
   id: 'diff',
   label: 'Diff',
   icon: FileDiff,
-  title: 'The diff (M)',
+  title: 'The diff (D)',
   Main: ReviewPane,
   Side: DiffComments,
   Controls: DiffStyleSwitch,

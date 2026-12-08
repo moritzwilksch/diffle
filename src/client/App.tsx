@@ -182,7 +182,9 @@ function ViewLayers({ part }: { part: 'Main' | 'Side' }) {
           return (
             <div
               key={view.id}
-              className={view.id === active ? 'absolute inset-0 z-10 flex min-h-0 flex-col' : 'hidden'}
+              // The shown cover takes focus in the diff's place (`focusReview`).
+              {...(view.id === active && part === 'Main' ? { 'data-view-layer': '', tabIndex: -1 } : {})}
+              className={view.id === active ? 'absolute inset-0 z-10 flex min-h-0 flex-col outline-none' : 'hidden'}
             >
               <Part />
             </div>
