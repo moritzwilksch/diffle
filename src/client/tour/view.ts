@@ -11,10 +11,10 @@ import { TourView } from './TourView.js';
 const LINE = 0.1;
 
 /**
- * Keys the tour leaves to the review: help, theme, the mode picker, the graph, `T` back to the diff,
- * and `yy` / `Y`, which copy every comment as the prompt.
+ * Keys the tour leaves to the review: help, theme, the mode picker, the graph, `D` / `T` back to the
+ * diff, and `yy` / `Y`, which copy every comment as the prompt.
  */
-const TOUR_PASSES = new Set(['?', 't', 'm', 'M', 'T', 'o', 'y', 'Y']);
+const TOUR_PASSES = new Set(['?', 't', 'm', 'M', 'D', 'T', 'o', 'y', 'Y']);
 
 /** The agent's guided tour of the change, which exists once an agent pushed one (`diffle tour push`). */
 export const tourView: ViewDef = {

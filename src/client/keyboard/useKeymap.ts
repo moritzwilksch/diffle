@@ -5,7 +5,7 @@ import { clearWordFocus, focusedWord, moveWord, moveWordToEdge, scrollCursorInli
 import { currentPath, MODE_PANES } from '@/client/model.js';
 import { remPx } from '@/client/scale.js';
 import { escapeRegex } from '@/client/search/highlight.js';
-import { activeView, panelOf, toggleView, useViews } from '@/client/views/state.js';
+import { activeView, panelOf, showView, toggleView, useViews } from '@/client/views/state.js';
 import { copyCursorPermalink } from '@/client/review/permalink.js';
 import { useStore, type ReviewState } from '@/client/store.js';
 import { nextTheme } from '@/client/theme.js';
@@ -104,6 +104,7 @@ const KEYMAP: Record<string, Action> = {
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`i${n}`, (s: ReviewState) => s.pickIteration(n)])),
   r: (s) => s.reloadIfMoved(),
   '?': (s) => s.setHelpOpen(!s.helpOpen),
+  D: () => showView('diff'),
   M: () => toggleView('graph'),
   T: () => toggleView('tour'),
 };

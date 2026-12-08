@@ -8,7 +8,7 @@ export function defineDiffStub(): void {
       id: 'diff',
       label: 'Diff',
       icon: FileDiff,
-      title: 'The diff (M)',
+      title: 'The diff (D)',
       Main: () => null,
       Side: () => null,
       help: [],

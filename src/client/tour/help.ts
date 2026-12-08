@@ -28,7 +28,7 @@ export const TOUR_HELP: HelpSection[][] = [
     {
       title: 'Review',
       rows: [
-        ['T', 'back to the diff'],
+        ['D or T', 'back to the diff'],
         ['M', 'the change graph'],
         ['Ctrl+o / Ctrl+i', 'jump back / forward in history'],
         ['⌘/Ctrl+b', 'toggle the file tree (Shift: contents and comments)'],
