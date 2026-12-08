@@ -786,6 +786,24 @@ describe('client transitions', () => {
     expect(s.scrollTarget).toBe(before.scrollTarget);
   });
 
+  it('a viewed answer or refetch holding the marks already shown keeps the array, so nothing rebuilds', async () => {
+    const changed = ['a.txt', 'b.txt'].map((path, i) => file({ path, blob: `b${i}` }));
+    api.snapshot.mockResolvedValueOnce({ ...snap(1, 'working', ['a.txt', 'b.txt']), changed });
+    await useStore.getState().boot();
+    useStore.setState({ viewed: [{ path: 'a.txt', blob: 'b0', viewed: true }] });
+    // The server lists the new mark before an older one: same marks, another order.
+    api.setViewed.mockResolvedValueOnce([
+      { path: 'b.txt', blob: 'b1', viewed: true },
+      { path: 'a.txt', blob: 'b0', viewed: true },
+    ]);
+    await useStore.getState().setViewed('b.txt', true);
+    const optimistic = useStore.getState().viewed;
+    expect(optimistic.map((v) => v.path)).toEqual(['a.txt', 'b.txt']);
+    api.viewed.mockResolvedValueOnce([...optimistic].reverse());
+    await useStore.getState().refreshViewed();
+    expect(useStore.getState().viewed).toBe(optimistic);
+  });
+
   it('collapsing a file by mouse leaves cursor and viewport alone; clicking its header selects it', async () => {
     const changed = ['a.txt', 'b.txt', 'c.txt'].map((path, i) => file({ path, blob: `b${i}` }));
     api.patches.mockResolvedValue(patchesFor(['a.txt', 'b.txt', 'c.txt']));

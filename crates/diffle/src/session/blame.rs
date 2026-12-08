@@ -1,41 +1,48 @@
-//! Blames of the files a snapshot shows: each side of a file is blamed whole once and kept, and the
-//! changed files are blamed ahead in the background, so the cursor's blame is ready when it rests.
+//! Blames of the files a snapshot shows: each side of a file is blamed whole once and kept, a
+//! worktree file for as long as its contents and HEAD stay the same, and the files a reader is about
+//! to reach are blamed ahead in the background, so the cursor's blame is ready when it rests.
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use futures::FutureExt;
 use futures::future::{BoxFuture, Shared};
 
 use super::{Session, side_path};
-use crate::concurrency::map_limit;
 use crate::error::Result;
 use crate::git::{Blame, BlameStart, WORKTREE};
-use crate::protocol::{ChangeStatus, Side, Snapshot};
+use crate::protocol::{Side, Snapshot};
 
-/// Background blames in flight at once, so prefetching leaves the blocking pool to the snapshot work.
-const PREFETCH: usize = 2;
+/// Files blamed ahead of one request, at most; they run one at a time, leaving the blocking pool to
+/// what the reader asks for.
+const AHEAD_MAX: usize = 8;
 
 type Pending = Shared<BoxFuture<'static, Result<Option<Arc<Blame>>>>>;
 
-/// What one blame starts from: a commit, or the worktree as one snapshot version saw it.
+/// What one blame starts from: a commit, or worktree contents over a HEAD.
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct Key {
+    /// A commit, or `WORKTREE@<head>`.
     rev: String,
     path: String,
+    /// The worktree file's blob id; none for a commit.
+    content: Option<String>,
 }
 
 #[derive(Default)]
 pub(super) struct BlameCache {
     entries: Mutex<HashMap<Key, Pending>>,
-    /// Bumped by every snapshot, which stops the previous one's prefetch.
-    generation: AtomicU64,
+    /// The version of the snapshot last announced; a lookahead for any other is not started.
+    version: AtomicI64,
+    /// Bumped by every snapshot and every lookahead: a running lookahead stops at its next file once
+    /// it is no longer the latest, so one runs at a time and only toward where the reader is now.
+    lookahead: AtomicU64,
 }
 
 fn rev_key(snap: &Snapshot, side: Side) -> String {
     let rev = if side == Side::New { &snap.new_sha } else { &snap.old_sha };
-    // The worktree can change under the same name: its blames last one snapshot.
-    if rev == WORKTREE { format!("{WORKTREE}@{}", snap.version) } else { rev.clone() }
+    // Worktree contents are blamed over HEAD: a moved HEAD changes every worktree blame.
+    if rev == WORKTREE { format!("{WORKTREE}@{}", snap.head_sha) } else { rev.clone() }
 }
 
 impl Session {
@@ -57,10 +64,28 @@ impl Session {
     async fn whole_blame(self: &Arc<Self>, snap: &Arc<Snapshot>, path: &str, side: Side) -> Result<Option<Arc<Blame>>> {
         let paths = self.readable_paths(snap);
         let Some(target) = side_path(&paths, path, side).map(str::to_owned) else { return Ok(None) };
-        let key = Key { rev: rev_key(snap, side), path: target.clone() };
+        let commit = if side == Side::New { &snap.new_sha } else { &snap.old_sha };
+        // A worktree blame is keyed by the contents it blames, so a save re-blames the saved file alone.
+        let (start, content) = if commit == WORKTREE {
+            let Some(buf) = self.repo.read_worktree(&target).await? else { return Ok(None) };
+            let blob = self.repo.hash_object(&buf, &target).await?;
+            (BlameStart::Worktree(buf), Some(blob))
+        } else {
+            (BlameStart::Commit(commit.clone()), None)
+        };
+        let key = Key { rev: rev_key(snap, side), path: target.clone(), content };
         let pending = {
             let mut entries = self.blames.entries.lock().unwrap();
-            entries.entry(key.clone()).or_insert_with(|| compute(self, snap, side, target)).clone()
+            match entries.get(&key) {
+                Some(pending) => pending.clone(),
+                None => {
+                    // Earlier contents of this worktree file are not shown again.
+                    entries.retain(|k, _| !(k.content.is_some() && k.rev == key.rev && k.path == key.path));
+                    let pending = compute(self, start, target);
+                    entries.insert(key.clone(), pending.clone());
+                    pending
+                }
+            }
         };
         let result = pending.clone().await;
         if result.is_err() {
@@ -73,48 +98,42 @@ impl Session {
         result
     }
 
-    /// Drops the blames `snap` cannot ask for again and blames its changed files ahead, new sides
-    /// first, until the next snapshot arrives.
-    pub(super) fn prefetch_blames(self: &Arc<Self>, snap: &Arc<Snapshot>) {
-        let generation = self.blames.generation.fetch_add(1, Ordering::SeqCst) + 1;
+    /// Drops the blames `snap` cannot ask for again and stops the previous snapshot's lookahead.
+    pub(super) fn forget_blames(&self, snap: &Snapshot) {
+        self.blames.version.store(snap.version, Ordering::SeqCst);
+        self.blames.lookahead.fetch_add(1, Ordering::SeqCst);
         let revs = [rev_key(snap, Side::New), rev_key(snap, Side::Old)];
         self.blames.entries.lock().unwrap().retain(|k, _| revs.contains(&k.rev));
-        let blamable = |f: &&crate::protocol::ChangedFile| !f.binary && f.submodule.is_none();
-        let files = snap.changed.iter().filter(blamable);
-        let new = files.clone().filter(|f| f.status != ChangeStatus::D).map(|f| (f.path.clone(), Side::New));
-        let old = files.filter(|f| f.status != ChangeStatus::A).map(|f| (f.path.clone(), Side::Old));
-        let jobs: Vec<_> = new.chain(old).collect();
-        let (session, snap) = (Arc::downgrade(self), snap.clone());
+    }
+
+    /// Blames one side of `paths` in the background, one after another: the files the reader reaches
+    /// next, so their blame is ready when the cursor rests there. Stops the previous lookahead, and
+    /// stops itself at the next snapshot or lookahead; nothing starts for a snapshot no longer current.
+    pub fn blame_ahead(self: &Arc<Self>, snap: &Arc<Snapshot>, paths: Vec<String>, side: Side) {
+        // Claim the lane before checking the version: a snapshot announced after the check bumps it.
+        let lane = self.blames.lookahead.fetch_add(1, Ordering::SeqCst) + 1;
+        if paths.is_empty() || self.blames.version.load(Ordering::SeqCst) != snap.version {
+            return;
+        }
+        let (session, snap): (Weak<Session>, _) = (Arc::downgrade(self), snap.clone());
         tokio::spawn(async move {
-            map_limit(jobs, PREFETCH, |(path, side)| {
-                let (session, snap): (Weak<Session>, _) = (session.clone(), snap.clone());
-                async move {
-                    let Some(session) = session.upgrade() else { return };
-                    if session.blames.generation.load(Ordering::SeqCst) == generation {
-                        // Only a head start: a failure surfaces when the reviewer asks.
-                        let _ = session.whole_blame(&snap, &path, side).await;
-                    }
+            for path in paths.into_iter().take(AHEAD_MAX) {
+                let Some(session) = session.upgrade() else { return };
+                if session.blames.lookahead.load(Ordering::SeqCst) != lane {
+                    return;
                 }
-            })
-            .await;
+                // Only a head start: a failure surfaces when the reviewer asks.
+                let _ = session.whole_blame(&snap, &path, side).await;
+            }
         });
     }
 }
 
-/// Starts blaming all of `target` on one side of `snap`, driven on its own so a client that goes
-/// away does not abandon it half done.
-fn compute(session: &Arc<Session>, snap: &Snapshot, side: Side, target: String) -> Pending {
+/// Starts blaming all of `target` from `start`, driven on its own so a client that goes away does
+/// not abandon it half done.
+fn compute(session: &Arc<Session>, start: BlameStart, target: String) -> Pending {
     let repo = session.repo.clone();
-    let rev = if side == Side::New { snap.new_sha.clone() } else { snap.old_sha.clone() };
-    let job = async move {
-        let start = if rev == WORKTREE {
-            let Some(buf) = repo.read_worktree(&target).await? else { return Ok(None) };
-            BlameStart::Worktree(buf)
-        } else {
-            BlameStart::Commit(rev)
-        };
-        Ok(repo.blame(start, &target).await?.map(Arc::new))
-    };
+    let job = async move { Ok(repo.blame(start, &target).await?.map(Arc::new)) };
     let pending = tokio::spawn(job).map(|joined| joined.unwrap_or_else(|e| Err(anyhow::Error::from(e).into())));
     pending.boxed().shared()
 }

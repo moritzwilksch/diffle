@@ -87,7 +87,7 @@ async fn highlight(State(d): State<Arc<ApiDeps>>, RawQuery(raw): RawQuery) -> Ap
 }
 
 /// Blame runs off the async workers against the current snapshot, never through the session's queue,
-/// and answers from the blames the session computed ahead when it has them.
+/// and answers from the blames the session computed ahead when it has them; then blames `ahead`.
 async fn blame(State(d): State<Arc<ApiDeps>>, raw: Bytes) -> ApiResult {
     let req: BlameRequest = body(&raw)?;
     let lines = match (req.start, req.end) {
@@ -110,6 +110,7 @@ async fn blame(State(d): State<Arc<ApiDeps>>, raw: Bytes) -> ApiResult {
     let Some(found) = d.session.blame(&snap, &path, req.side, lines).await? else {
         return Err(ApiError::not_found("no history on that side"));
     };
+    d.session.blame_ahead(&snap, req.ahead, req.side);
     Ok(Json(BlameResponse { path, side: req.side, hunks: found.hunks, commits: found.commits }).into_response())
 }
 

@@ -45,6 +45,7 @@ import {
   itemId,
   itemVersion,
   orderedPaths,
+  changedFile,
   pathFromItemId,
   rangeLabel,
   viewedState,
@@ -67,7 +68,7 @@ import { installSearchHighlights } from '@/client/search/highlight.js';
 import { BLAME_CSS, installBlame } from './blame.js';
 import { BLAME_GUTTER_CSS, installBlameGutter } from './blameGutter.js';
 import { installCommentHighlights } from './commentHighlights.js';
-import { installWhitespaceMarks, WHITESPACE_CSS } from './whitespace.js';
+import { markRenderedWhitespace, WHITESPACE_CSS } from './whitespace.js';
 import { CommentCard } from './CommentCard.js';
 import { CommentComposer } from './CommentComposer.js';
 import { PlaceholderBanner, type PlaceholderKind } from './PlaceholderBanner.js';
@@ -270,7 +271,6 @@ export function ReviewPane() {
   const versions = useRef(new Map<string, ItemVersion>());
   const items = useMemo<CodeViewItem<Annot>[]>(() => {
     if (!snapshot) return [];
-    const byPath = new Map(snapshot.changed.map((f) => [f.path, f]));
     const state = { collapsed, viewed, config, snapshot };
     const threadsByPath = new Map<string, CommentThread[]>();
     for (const t of visibleThreads({ threads, showResolved })) {
@@ -305,7 +305,7 @@ export function ReviewPane() {
       const item = toItem(
         path,
         l,
-        byPath.get(path),
+        changedFile(snapshot, path),
         mine,
         draft,
         versionOf(path, mine, folded),
@@ -359,11 +359,6 @@ export function ReviewPane() {
     const install = blame === 'inline' ? installBlame : installBlameGutter;
     return install(() => viewerRef.current as CodeViewHandle<unknown, undefined> | null, scroller);
   }, [scroller, blame]);
-  // And the visible spaces and tabs.
-  useEffect(() => {
-    if (!scroller) return;
-    return installWhitespaceMarks(() => viewerRef.current as CodeViewHandle<unknown, undefined> | null, scroller);
-  }, [scroller]);
   // And the occurrences of the focused or hovered symbol.
   useEffect(() => {
     if (!scroller) return;
@@ -387,15 +382,24 @@ export function ReviewPane() {
   // Set while a jump is landing: the scroll events it produces are not the reader's, and the store
   // has already named the active file.
   const jumping = useRef(false);
+  // The scroll listener reads these through a ref, so a rebuilt item list does not resubscribe it.
+  const indexById = useMemo(() => new Map(items.map((item, index) => [item.id, index])), [items]);
+  const scrollInputs = useRef({ items, indexById, workerPool, theme });
+  scrollInputs.current = { items, indexById, workerPool, theme };
   useEffect(() => {
     if (!scroller) return;
     let raf = 0;
-    let lastScrollTop = scroller.scrollTop;
+    // Read in the frame callback, never at setup or in the scroll event: either would force a layout
+    // of whatever the last render wrote.
+    let lastScrollTop: number | null = null;
     let direction: 'up' | 'down' = 'down';
-    const indexById = new Map(items.map((item, index) => [item.id, index]));
     const state = lookahead.current;
     const update = () => {
       raf = 0;
+      const scrollTop = scroller.scrollTop;
+      if (lastScrollTop !== null && scrollTop !== lastScrollTop) direction = scrollTop > lastScrollTop ? 'down' : 'up';
+      lastScrollTop = scrollTop;
+      const { items, indexById, workerPool, theme } = scrollInputs.current;
       const rendered = viewerRef.current?.getInstance()?.getRenderedItems() ?? [];
       if (workerPool && rendered.length > 0) {
         let edge = direction === 'down' ? -1 : items.length;
@@ -432,9 +436,6 @@ export function ReviewPane() {
     // Highlight one diff beyond the rendered window without mounting more DOM. Keep one request in flight
     // and replace the pending target on scroll so speculative work cannot flood the worker queue.
     const onScroll = () => {
-      const scrollTop = scroller.scrollTop;
-      if (scrollTop !== lastScrollTop) direction = scrollTop > lastScrollTop ? 'down' : 'up';
-      lastScrollTop = scrollTop;
       if (!raf) raf = requestAnimationFrame(update);
     };
     scroller.addEventListener('scroll', onScroll, { passive: true });
@@ -443,7 +444,7 @@ export function ReviewPane() {
       if (raf) cancelAnimationFrame(raf);
       state.pending = null;
     };
-  }, [scroller, geometry, items, workerPool, theme]);
+  }, [scroller, geometry]);
 
   /** The jump last rendered; a newer one in the store has not landed yet. */
   const lastTarget = useRef(scrollTarget);
@@ -816,12 +817,15 @@ export function ReviewPane() {
       searchOptions: { disableShortcuts: true },
       // A separator click expands context inside the viewer; the render after it is the only sign.
       onPostRender: (
-        _node: HTMLElement,
+        node: HTMLElement,
         _instance: unknown,
         phase: PostRenderPhase,
         ctx: { type: 'file' } | { type: 'diff'; item: CodeViewDiffItem<Annot>; instance: CollapsedContextProbe },
       ) => {
-        if (phase !== 'unmount' && ctx.type === 'diff') reportRevealed(ctx.item.id, ctx.item.fileDiff, ctx.instance);
+        if (phase === 'unmount') return;
+        // The visible spaces and tabs, before the new rows are first styled.
+        markRenderedWhitespace(node);
+        if (ctx.type === 'diff') reportRevealed(ctx.item.id, ctx.item.fileDiff, ctx.instance);
       },
       onLineSelectionEnd: () => {
         const sel = viewerRef.current?.getSelectedLines();
@@ -857,11 +861,18 @@ export function ReviewPane() {
     return <CommentCard thread={meta.thread} />;
   }, []);
 
-  const resizeHeader = useCallback(
-    (id: string, height: number) => {
+  const resizeHeader = useMemo(() => {
+    // The header height each item instance was given; one not listed has the default.
+    const given = new WeakMap<object, number>();
+    return (id: string, height: number) => {
       const viewer = viewerRef.current?.getInstance();
       const item = viewer?.getRenderedItems().find((r) => r.id === id);
       if (!viewer || !item) return;
+      // A diff already at this height has nothing to re-render. A whole-file item re-renders anyway: the
+      // viewer measured it before React filled its body (an image, a placeholder), so it is laid out too short.
+      if (item.type === 'diff' && (given.get(item.instance) ?? geometry.itemMetrics.diffHeaderHeight) === height)
+        return;
+      given.set(item.instance, height);
       const scroller = containerRef.current;
       const scrollTop = scroller?.scrollTop;
       // CodeView's default metrics assume equal headers; local search enlarges only its owning file.
@@ -875,11 +886,12 @@ export function ReviewPane() {
         scroller.dispatchEvent(new Event('scroll'));
         viewer.render(true);
       }
-    },
-    [geometry],
-  );
+    };
+  }, [geometry]);
   const renderCustomHeader = useCallback(
-    (item: CodeViewItem<Annot>) => <FileHeader id={item.id} resizeHeader={resizeHeader} />,
+    (item: CodeViewItem<Annot>) => (
+      <FileHeader id={item.id} wholeFile={item.type === 'file'} resizeHeader={resizeHeader} />
+    ),
     [resizeHeader],
   );
 
@@ -938,7 +950,7 @@ export function ReviewPane() {
 /** The file view's header: the path, its change stats, and the note on files outside the repository. */
 function FileViewBar({ path }: { path: string }) {
   const external = useStore((s) => s.fileView?.external ?? false);
-  const file = useStore((s) => s.snapshot?.changed.find((f) => f.path === path));
+  const file = useStore((s) => s.snapshot && changedFile(s.snapshot, path));
   return (
     <div className="flex items-center gap-3 border-b border-b-border bg-hover px-3 py-1.5 text-[0.75rem]">
       <span className="min-w-0 flex-1 truncate font-mono">
@@ -1080,7 +1092,15 @@ function standIn(
     : { lineNumber: FILE_LINE, metadata: { kind: 'placeholder', placeholder, message } };
 }
 
-function FileHeader({ id, resizeHeader }: { id: string; resizeHeader: (id: string, height: number) => void }) {
+function FileHeader({
+  id,
+  wholeFile,
+  resizeHeader,
+}: {
+  id: string;
+  wholeFile: boolean;
+  resizeHeader: (id: string, height: number) => void;
+}) {
   const path = pathFromItemId(id);
   const ref = useRef<HTMLDivElement>(null);
   const localSearch = useStore(
@@ -1096,12 +1116,14 @@ function FileHeader({ id, resizeHeader }: { id: string; resizeHeader: (id: strin
       previous = height;
       resizeHeader(id, height);
     };
-    measure();
+    // Measure now where a jump landing before paint needs it: a header the local search bar makes taller,
+    // and a whole-file item, laid out again once its body is filled. The observer reads every other one after layout.
+    if (localSearch || wholeFile) measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [id, resizeHeader, localSearch]);
-  const file = useStore((s) => s.snapshot?.changed.find((f) => f.path === path));
+  }, [id, wholeFile, resizeHeader, localSearch]);
+  const file = useStore((s) => s.snapshot && changedFile(s.snapshot, path));
   return (
     // `data-path` names the file for tests and scripts; the visible title splits it into styled parts.
     <div ref={ref} data-path={path}>
@@ -1153,7 +1175,7 @@ function CopyPathButton({ path }: { path: string }) {
 }
 
 function FileHeaderMeta({ path }: { path: string }) {
-  const file = useStore((s) => s.snapshot?.changed.find((f) => f.path === path));
+  const file = useStore((s) => s.snapshot && changedFile(s.snapshot, path));
   const active = useStore((s) => s.activePath === path);
   const ref = useRef<HTMLSpanElement | null>(null);
   // The header lives in the viewer's shadow DOM; flag its host so the injected CSS can tint the active file.

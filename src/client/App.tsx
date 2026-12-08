@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { connectWs } from './api.js';
+import { connectWs, TAB_ID } from './api.js';
 import { Header } from './header/Header.js';
 import { HelpOverlay } from './keyboard/HelpOverlay.js';
 import { useKeymap } from './keyboard/useKeymap.js';
@@ -95,7 +95,8 @@ export function App() {
             void refreshThreads();
             break;
           case 'viewed':
-            void refreshViewed();
+            // This tab's own write already committed the server's answer.
+            if (msg.writer !== TAB_ID) void refreshViewed();
             break;
           case 'config':
             void refreshConfig();

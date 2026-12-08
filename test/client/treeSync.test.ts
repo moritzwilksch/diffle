@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { ReviewState } from '@/client/store.js';
 import type { ChangedFile } from '@/shared/protocol.js';
 import { DEFAULT_USER_CONFIG } from '@/shared/protocol.js';
+import { directoryCounts } from '@/client/tree/decoration.js';
 import type { SyncKeys } from '@/client/tree/sync.js';
 import {
   decorationKey,
@@ -162,5 +163,20 @@ describe('syncStep', () => {
     expect(syncStep(a, keysOf(changed, { ...state, viewed: [{ path: 'x.ts', blob: 'b1', viewed: true }] }))).toBe(
       'decoration',
     );
+  });
+});
+
+describe('directoryCounts', () => {
+  it('counts every ancestor directory once per file; restale is not viewed, auto-viewed is', () => {
+    const changed = [file('a/b/one.ts'), file('a/b/two.ts'), file('a/three.ts'), file('top.lock')];
+    const viewed = [
+      { path: 'a/b/one.ts', blob: 'b1', viewed: true },
+      { path: 'a/three.ts', blob: 'b0', viewed: true }, // viewed at an older blob: restale
+    ];
+    const counts = directoryCounts({ viewed, config: { ...DEFAULT_USER_CONFIG, autoViewed: ['*.lock'] } }, changed);
+    expect(Object.fromEntries(counts)).toEqual({
+      'a/': { viewed: 1, total: 3 },
+      'a/b/': { viewed: 1, total: 2 },
+    });
   });
 });
