@@ -12,6 +12,7 @@ export const TOUR_HELP: HelpSection[][] = [
         ['j / k', 'scroll the page'],
         ['d / u', 'scroll half a page'],
         ['click a line range or a file', 'open it in the diff'],
+        ['click a file in the tree', 'open it in the diff'],
       ],
     },
     {

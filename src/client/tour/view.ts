@@ -1,5 +1,5 @@
 import { Route } from 'lucide-react';
-import type { ViewDef } from '@/client/views/state.js';
+import { showView, type ViewDef } from '@/client/views/state.js';
 import { TOUR_HELP } from './help.js';
 import { tourPlace, useTour } from './state.js';
 import { TourSide } from './Contents.js';
@@ -67,4 +67,6 @@ export const tourView: ViewDef = {
     }
   },
   passes: TOUR_PASSES,
+  // The tree lists the diff's files, so picking one there means reading it in the diff.
+  pickFile: () => showView('diff'),
 };

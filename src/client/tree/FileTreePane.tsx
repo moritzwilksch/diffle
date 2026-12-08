@@ -55,6 +55,11 @@ export function FileTreePane() {
 
   const openRef = useRef(openFile);
   openRef.current = openFile;
+  /** A file picked in the tree opens in the diff; a view covering the diff then reacts to it. */
+  const pick = (path: string) => {
+    void openRef.current(path);
+    activeView().pickFile?.(path);
+  };
 
   const { model } = useFileTree({
     paths,
@@ -73,7 +78,7 @@ export function FileTreePane() {
     onSelectionChange: (selected) => {
       const path = selected[0];
       // The active file is mirrored into the selection below; only a change of file is a request to open one.
-      if (path && !path.endsWith('/') && path !== useStore.getState().activePath) void openRef.current(path);
+      if (path && !path.endsWith('/') && path !== useStore.getState().activePath) pick(path);
     },
     // Counts and viewed mark in the decoration lane; reads live state at render time.
     // Clicks are handled below, since decorations are plain text.
@@ -134,7 +139,7 @@ export function FileTreePane() {
       event.stopPropagation();
       const s = useStore.getState();
       if (isCollapsed(s, path)) s.toggleCollapsed(path);
-      void openRef.current(path);
+      pick(path);
       // The tree re-focuses its input when it renders; hand focus over after that update.
       requestAnimationFrame(focusReview);
     };
@@ -175,12 +180,8 @@ export function FileTreePane() {
         requestAnimationFrame(focusReview);
         const s = useStore.getState();
         if (isCollapsed(s, path)) s.toggleCollapsed(path);
-        // Re-clicking the active file changes no selection, so `onSelectionChange` stays silent; a view
-        // over the diff may still act on it (the graph frames the file's boxes again).
-        if (path === s.activePath) {
-          void openRef.current(path);
-          activeView().pickFile?.(path);
-        }
+        // Re-clicking the active file changes no selection, so `onSelectionChange` stays silent.
+        if (path === s.activePath) pick(path);
         return;
       }
       e.preventDefault();

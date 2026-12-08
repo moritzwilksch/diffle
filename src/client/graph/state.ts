@@ -129,13 +129,7 @@ export const useGraph = create<GraphState>((set, get) => ({
 
   async pick({ path, line }) {
     // Closed only once the jump is made: the jump list records the graph as the place left.
-    // The jump moves the active file while the graph still shows; that is no tree pick to focus.
-    picking = true;
-    try {
-      await useStore.getState().goToLink(path, line);
-    } finally {
-      picking = false;
-    }
+    await useStore.getState().goToLink(path, line);
     showView('diff');
   },
 
@@ -213,8 +207,6 @@ export function findMatches(view: View | null, query: string | null): string[] {
 let watching = false;
 /** Counts reloads: only the latest one commits its result. */
 let loads = 0;
-/** Set while `pick` jumps into the diff, so the file it lands on does not clear the graph's selection. */
-let picking = false;
 
 const shown = () => useViews.getState().active === 'graph';
 
@@ -251,8 +243,7 @@ export function graphPlace(): ViewPlace {
 
 /**
  * Starts following the review, once, when the graph is first shown: a new snapshot refreshes a shown
- * graph (a hidden one is refetched when it next shows), and a file picked in the tree while the graph
- * shows becomes its focus.
+ * graph (a hidden one is refetched when it next shows).
  */
 function followReview(): void {
   if (watching) return;
@@ -260,7 +251,6 @@ function followReview(): void {
   useStore.subscribe((s, prev) => {
     const graph = useGraph.getState();
     if (s.snapshot !== prev.snapshot && shown()) void graph.reload();
-    if (s.activePath !== prev.activePath && s.activePath && shown() && !picking) graph.focusFile(s.activePath);
   });
 }
 
