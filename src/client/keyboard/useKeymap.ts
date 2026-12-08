@@ -477,10 +477,13 @@ async function copyPath(s: ReviewState): Promise<void> {
   s.flash((await copyText(path)) ? `Copied ${path}` : 'The browser blocked clipboard access');
 }
 
-/** Move keyboard focus to the review pane, so the vim keys reach the cursor instead of the tree or a field. */
+/**
+ * Move keyboard focus to the shown view, so the keys reach it instead of the tree or a field. Blurring
+ * alone cannot take focus out of the tree's shadow root, and the covered diff cannot take it.
+ */
 export function focusReview(): void {
   (document.activeElement as HTMLElement | null)?.blur?.();
-  document.querySelector<HTMLElement>('main[tabindex]')?.focus({ preventScroll: true });
+  document.querySelector<HTMLElement>('[data-view-layer], main[tabindex]')?.focus({ preventScroll: true });
 }
 
 async function copyComments(): Promise<void> {
