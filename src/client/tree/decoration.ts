@@ -58,15 +58,21 @@ export interface DirectoryCount {
   total: number;
 }
 
-let countsCache: { inputs: unknown[]; counts: Map<string, DirectoryCount> } | null = null;
+let countsCache: {
+  viewed: ReviewState['viewed'];
+  config: ReviewState['config'];
+  changed: readonly ChangedFile[];
+  counts: Map<string, DirectoryCount>;
+} | null = null;
 
 /** Per-directory counts, rebuilt only when the marks, the config or the changed files are replaced. */
 export function directoryCounts(
   state: Pick<ReviewState, 'viewed' | 'config'>,
   changed: readonly ChangedFile[],
 ): ReadonlyMap<string, DirectoryCount> {
-  const inputs = [state.viewed, state.config, changed];
-  if (countsCache?.inputs.every((v, i) => v === inputs[i])) return countsCache.counts;
+  const { viewed: marks, config } = state;
+  const cache = countsCache;
+  if (cache && cache.viewed === marks && cache.config === config && cache.changed === changed) return cache.counts;
   const counts = new Map<string, DirectoryCount>();
   for (const f of changed) {
     const viewed = isViewed(state, f) ? 1 : 0;
@@ -79,6 +85,6 @@ export function directoryCounts(
       } else counts.set(dir, { viewed, total: 1 });
     }
   }
-  countsCache = { inputs, counts };
+  countsCache = { viewed: marks, config, changed, counts };
   return counts;
 }

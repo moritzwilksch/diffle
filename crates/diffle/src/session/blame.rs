@@ -2,7 +2,7 @@
 //! worktree file for as long as its contents and HEAD stay the same, and the files a reader is about
 //! to reach are blamed ahead in the background, so the cursor's blame is ready when it rests.
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use futures::FutureExt;
@@ -15,7 +15,7 @@ use crate::protocol::{Side, Snapshot};
 
 /// Files blamed ahead of one request, at most; they run one at a time, leaving the blocking pool to
 /// what the reader asks for.
-pub const AHEAD_MAX: usize = 8;
+const AHEAD_MAX: usize = 8;
 
 type Pending = Shared<BoxFuture<'static, Result<Option<Arc<Blame>>>>>;
 
@@ -32,8 +32,11 @@ struct Key {
 #[derive(Default)]
 pub(super) struct BlameCache {
     entries: Mutex<HashMap<Key, Pending>>,
-    /// Bumped by every snapshot, which stops the previous one's lookahead.
-    generation: AtomicU64,
+    /// The version of the snapshot last announced; a lookahead for any other is not started.
+    version: AtomicI64,
+    /// Bumped by every snapshot and every lookahead: a running lookahead stops at its next file once
+    /// it is no longer the latest, so one runs at a time and only toward where the reader is now.
+    lookahead: AtomicU64,
 }
 
 fn rev_key(snap: &Snapshot, side: Side) -> String {
@@ -97,20 +100,26 @@ impl Session {
 
     /// Drops the blames `snap` cannot ask for again and stops the previous snapshot's lookahead.
     pub(super) fn forget_blames(&self, snap: &Snapshot) {
-        self.blames.generation.fetch_add(1, Ordering::SeqCst);
+        self.blames.version.store(snap.version, Ordering::SeqCst);
+        self.blames.lookahead.fetch_add(1, Ordering::SeqCst);
         let revs = [rev_key(snap, Side::New), rev_key(snap, Side::Old)];
         self.blames.entries.lock().unwrap().retain(|k, _| revs.contains(&k.rev));
     }
 
-    /// Blames one side of `paths` in the background, one after another, until the next snapshot: the
-    /// files the reader reaches next, so their blame is ready when the cursor rests there.
+    /// Blames one side of `paths` in the background, one after another: the files the reader reaches
+    /// next, so their blame is ready when the cursor rests there. Stops the previous lookahead, and
+    /// stops itself at the next snapshot or lookahead; nothing starts for a snapshot no longer current.
     pub fn blame_ahead(self: &Arc<Self>, snap: &Arc<Snapshot>, paths: Vec<String>, side: Side) {
-        let generation = self.blames.generation.load(Ordering::SeqCst);
+        // Claim the lane before checking the version: a snapshot announced after the check bumps it.
+        let lane = self.blames.lookahead.fetch_add(1, Ordering::SeqCst) + 1;
+        if paths.is_empty() || self.blames.version.load(Ordering::SeqCst) != snap.version {
+            return;
+        }
         let (session, snap): (Weak<Session>, _) = (Arc::downgrade(self), snap.clone());
         tokio::spawn(async move {
             for path in paths.into_iter().take(AHEAD_MAX) {
                 let Some(session) = session.upgrade() else { return };
-                if session.blames.generation.load(Ordering::SeqCst) != generation {
+                if session.blames.lookahead.load(Ordering::SeqCst) != lane {
                     return;
                 }
                 // Only a head start: a failure surfaces when the reviewer asks.

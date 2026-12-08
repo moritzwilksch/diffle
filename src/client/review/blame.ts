@@ -1,9 +1,9 @@
 import type { CodeViewHandle } from '@pierre/diffs/react';
 import { api } from '@/client/api.js';
 import { isNotFound } from '@/client/http.js';
-import { orderedPaths, pathFromItemId, relativeTime } from '@/client/model.js';
+import { changedFile, orderedPaths, pathFromItemId, relativeTime } from '@/client/model.js';
 import { useStore, type ReviewState } from '@/client/store.js';
-import type { BlameResponse, Snapshot } from '@/shared/protocol.js';
+import type { BlameResponse, ChangedFile, Snapshot } from '@/shared/protocol.js';
 import type { Side } from '@/shared/side.js';
 import { rowOf, watchRenderedRows } from './rows.js';
 
@@ -119,13 +119,21 @@ export function remember<V>(map: Map<string, V>, key: string, value: V, max: num
   if (map.size > max) map.delete(map.keys().next().value!);
 }
 
-/** Files after `path` in review order the server blames ahead: the reader is likely headed there. */
-function filesAfter(path: string): string[] {
+/** Whether `side` of `file` has lines to blame: a binary file, a submodule or an absent side has none. */
+function blamable(file: ChangedFile, side: Side): boolean {
+  if (file.binary || file.submodule) return false;
+  return side === 'new' ? file.status !== 'D' : file.status !== 'A';
+}
+
+/** Files after `path` in review order whose `side` the server blames ahead: the reader is likely headed there. */
+function filesAfter(path: string, side: Side): string[] {
   const snap = useStore.getState().snapshot;
   if (!snap) return [];
   const paths = orderedPaths(snap);
-  const at = paths.indexOf(path);
-  return at === -1 ? [] : paths.slice(at + 1, at + 1 + AHEAD);
+  const ahead: string[] = [];
+  for (let i = paths.indexOf(path) + 1; i > 0 && i < paths.length && ahead.length < AHEAD; i++)
+    if (blamable(changedFile(snap, paths[i]!)!, side)) ahead.push(paths[i]!);
+  return ahead;
 }
 
 /**
@@ -133,7 +141,7 @@ function filesAfter(path: string): string[] {
  * is not one to keep (a failure, or the server already past `version`) and the side is asked again later.
  */
 export function fetchBlame(path: string, side: Side, version: number): Promise<BlameResponse | null | undefined> {
-  return api.blame({ path, side, version, ahead: filesAfter(path) }).then(
+  return api.blame({ path, side, version, ahead: filesAfter(path, side) }).then(
     (res) => res,
     (e: unknown) => (isNotFound(e) ? null : undefined),
   );

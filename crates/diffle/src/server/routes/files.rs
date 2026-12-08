@@ -107,11 +107,10 @@ async fn blame(State(d): State<Arc<ApiDeps>>, raw: Bytes) -> ApiResult {
     if req.version.is_some_and(|v| v != snap.version) {
         return Err(ApiError(StatusCode::CONFLICT, format!("the snapshot is now version {}", snap.version)));
     }
-    let found = d.session.blame(&snap, &path, req.side, lines).await?;
-    d.session.blame_ahead(&snap, req.ahead, req.side);
-    let Some(found) = found else {
+    let Some(found) = d.session.blame(&snap, &path, req.side, lines).await? else {
         return Err(ApiError::not_found("no history on that side"));
     };
+    d.session.blame_ahead(&snap, req.ahead, req.side);
     Ok(Json(BlameResponse { path, side: req.side, hunks: found.hunks, commits: found.commits }).into_response())
 }
 
