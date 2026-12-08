@@ -1,8 +1,8 @@
 //! Where a review's threads and viewed marks live: keys fixed by what was entered, never by what
 //! it resolved to, so they survive pushes, rebases and local branch aliases.
 use crate::error::Result;
+use crate::forge::Forge;
 use crate::git::{GitRepo, WORKTREE};
-use crate::github::hosts::{GithubInstance, github_repository};
 use crate::protocol::{ComparisonBase, PullRef, RangeEnds, ref_name};
 
 /// The uncommitted changes, whether entered as `working` or reached from a range ending at the worktree.
@@ -44,7 +44,7 @@ pub fn range_key(old: &str, new: &str, merge_base: bool) -> String {
 /// their comments. `HEAD..worktree` is `working`, from wherever it is reached.
 pub async fn range_comment_key(
     repo: &GitRepo,
-    instance: &GithubInstance,
+    forge: &dyn Forge,
     (old, new, base): (&str, &str, ComparisonBase),
     pr: Option<&PullRef>,
     (old_sha, new_sha): (&str, &str),
@@ -63,7 +63,7 @@ pub async fn range_comment_key(
         async move {
             if let Some(upstream) = repo.upstream_branch(&rev).await? {
                 let url = remotes.iter().find(|r| r.name == upstream.remote).map(|r| r.url.as_str());
-                if let Some(repository) = url.and_then(|url| github_repository(url, instance)) {
+                if let Some(repository) = url.and_then(|url| forge.repository(url)) {
                     return Ok::<_, crate::error::Error>(Some(format!(
                         "{}:{}",
                         repository.to_lowercase(),
