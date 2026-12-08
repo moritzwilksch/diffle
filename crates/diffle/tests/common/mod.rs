@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 pub mod cli;
 pub mod github;
+pub mod gitlab;
 #[cfg(unix)]
 pub mod lsp;
 pub mod pr;
@@ -77,7 +78,8 @@ pub fn git_in(dir: &Path, args: &[&str]) -> String {
 
 use std::sync::Arc;
 
-use diffle::github::hosts::Github;
+use diffle::forge::Forge;
+use diffle::github::Github;
 use diffle::mode::keys::range_comment_key;
 use diffle::mode::resolve::resolve_range;
 use diffle::mode::resolve::resolve_review;
@@ -88,16 +90,21 @@ pub fn revspec(args: &[&str]) -> EnterRequest {
     EnterRequest::Revspec { args: args.iter().map(|a| (*a).to_owned()).collect() }
 }
 
+/// github.com without a token: the forge of a run that never configured one.
+pub fn tokenless() -> Arc<dyn Forge> {
+    Arc::new(Github::tokenless())
+}
+
 pub async fn mode(repo: &GitRepo, req: EnterRequest) -> Review {
-    resolve_review(&req, repo, &Github::tokenless()).await.unwrap()
+    resolve_review(&req, repo, tokenless().as_ref()).await.unwrap()
 }
 
 /// Where the review's range keeps its comments, as the session derives it; none for a lone commit.
 pub async fn range_key(repo: &GitRepo, review: &Review) -> Option<String> {
     let Review::Range { old, new, base, pr, .. } = review else { return None };
     let ends = resolve_range(repo, old, new, *base).await.unwrap();
-    let instance = &Github::tokenless().instance;
-    let key = range_comment_key(repo, instance, (old, new, *base), pr.as_ref(), (&ends.old_sha, &ends.new_sha));
+    let forge = tokenless();
+    let key = range_comment_key(repo, forge.as_ref(), (old, new, *base), pr.as_ref(), (&ends.old_sha, &ends.new_sha));
     Some(key.await.unwrap())
 }
 
@@ -144,14 +151,8 @@ pub fn session(
     follow_refs: FollowRefs,
 ) -> (Arc<Session>, Arc<Recorder>) {
     let hub = Arc::new(Recorder::default());
-    let opts = SessionOptions {
-        watch,
-        github: Github::tokenless(),
-        context,
-        follow_refs,
-        checkout: false,
-        instance: "test".into(),
-    };
+    let opts =
+        SessionOptions { watch, forge: tokenless(), context, follow_refs, checkout: false, instance: "test".into() };
     (Session::new(repo.clone(), hub.clone(), opts), hub)
 }
 

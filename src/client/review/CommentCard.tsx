@@ -22,7 +22,7 @@ import { ThreadIcon } from '@/client/comments/AgentMark.js';
 import { anchorPath } from '@/client/comments/threads.js';
 import { useCopied } from '@/client/clipboard.js';
 import { Markdown } from '@/client/Markdown.js';
-import { anchorLabel, composerKey, exportLabel, relativeTime, type ExportOutcome } from '@/client/model.js';
+import { anchorLabel, composerKey, exportLabel, forgeName, relativeTime, type ExportOutcome } from '@/client/model.js';
 import { useStore } from '@/client/store.js';
 import { ButtonLabel } from '@/client/ui/ButtonLabel.js';
 import { useConfirm } from '@/client/useConfirm.js';
@@ -38,14 +38,15 @@ export function CommentCard({ thread, className }: { thread: CommentThread; clas
   const openReply = useStore((s) => s.openReply);
   const closeReply = useStore((s) => s.closeReply);
   const focused = useStore((s) => s.focusedThread === thread.id);
-  const exportToGithub = useStore((s) => s.exportToGithub);
-  const canExport = useStore((s) => s.github.data?.reason === null);
+  const exportReview = useStore((s) => s.exportReview);
+  const canExport = useStore((s) => s.forge.data?.reason === null);
+  const forge = useStore((s) => forgeName(s.forge.data));
   const [posting, setPosting] = useState(false);
   const [posted, setPosted] = useState<ExportOutcome | null>(null);
   const del = useConfirm(() => void deleteThread(thread.id));
   const post = useConfirm(() => {
     setPosting(true);
-    void exportToGithub([thread.id])
+    void exportReview([thread.id])
       .then(setPosted)
       .finally(() => setPosting(false));
   });
@@ -100,10 +101,10 @@ export function CommentCard({ thread, className }: { thread: CommentThread; clas
             onClick={post.fire}
             title={
               thread.stale
-                ? 'Stale threads cannot be added to a GitHub review'
+                ? `Stale threads cannot be added to a ${forge} review`
                 : post.armed
                   ? 'Click again to add this thread to the pending review'
-                  : 'Add this thread to a pending review on the GitHub pull request; you submit it on GitHub'
+                  : `Add this thread to a pending review on the ${forge} pull request; you submit it on ${forge}`
             }
           >
             {posted ? <Check size="0.875rem" /> : <GitPullRequestArrow size="0.875rem" />}

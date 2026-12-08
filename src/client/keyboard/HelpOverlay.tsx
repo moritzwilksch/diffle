@@ -2,6 +2,7 @@ import { BookOpen } from 'lucide-react';
 import { Dialog, DialogContent } from '@/client/ui/dialog.js';
 import { Button } from '@/client/ui/Button.js';
 import { GithubMark } from '@/client/ui/GithubMark.js';
+import { forgeName } from '@/client/model.js';
 import { useStore } from '@/client/store.js';
 import { type HelpSection, useActiveView } from '@/client/views/state.js';
 
@@ -46,7 +47,7 @@ export const DIFF_HELP: HelpSection[][] = [
         ['R', 'resolve / reopen the thread under the cursor'],
         ['yy or Y', 'copy all comments'],
         ['yp', 'copy the current file’s path'],
-        ['yl', 'copy a GitHub link to the line or selection'],
+        ['yl', 'copy a {forge} link to the line or selection'],
       ],
     },
     {
@@ -60,7 +61,7 @@ export const DIFF_HELP: HelpSection[][] = [
         ['zh / zl', 'scroll long lines left / right; hold z to repeat'],
         ['t', 'cycle theme'],
         ['⌘/Ctrl+b', 'toggle the file tree (Shift: comments panel)'],
-        ['o', 'GitHub repository and pull request'],
+        ['o', '{forge} repository and pull request'],
         ['m, then 1–6', 'open the mode picker and choose an entry'],
         ['< / >', 'older / newer commit or range-diff pair'],
       ],
@@ -128,6 +129,7 @@ export function HelpOverlay() {
   const open = useStore((s) => s.helpOpen);
   const setOpen = useStore((s) => s.setHelpOpen);
   const view = useActiveView();
+  const forge = useStore((s) => forgeName(s.forge.data));
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {/* Nothing here takes input, and the first tabbable (the Docs link) would open ringed. */}
@@ -179,7 +181,7 @@ export function HelpOverlay() {
                           <kbd key={i}>{part}</kbd>
                         ))}
                       </span>
-                      <span>{a}</span>
+                      <span>{a.replace('{forge}', forge)}</span>
                     </div>
                   ))}
                 </section>

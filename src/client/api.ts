@@ -4,7 +4,7 @@ import {
   BlameRequestSchema,
   BlameResponseSchema,
   ConfigUpdateSchema,
-  GithubExportRequestSchema,
+  ForgeExportRequestSchema,
   LspHoverRequestSchema,
   LspPositionSchema,
   MessagePatchSchema,
@@ -17,8 +17,8 @@ import {
   ViewedBulkRequestSchema,
   CommentThreadSchema,
   FileResponseSchema,
-  GithubExportResponseSchema,
-  GithubMetadataSchema,
+  ForgeExportResponseSchema,
+  ForgeMetadataSchema,
   GraphResponseSchema,
   LastCommitsPreviewSchema,
   LspHoverResponseSchema,
@@ -51,7 +51,7 @@ import {
 import type {
   BlameRequest,
   GraphQuery,
-  GithubExportRequest,
+  ForgeExportRequest,
   LspHoverRequest,
   LspPosition,
   EnterRequest,
@@ -73,7 +73,7 @@ import type { Side } from '@/shared/side.js';
 
 export const api = {
   /** The server's release; answers before the first review resolves. */
-  github: () => json(GithubMetadataSchema, 'api/github'),
+  forge: () => json(ForgeMetadataSchema, 'api/forge'),
   /** A link to lines on origin's forge, or why there is none; local refs only, so it answers at once. */
   permalink: (req: PermalinkRequest) =>
     json(PermalinkSchema, 'api/permalink', { method: 'POST', body: encode(PermalinkRequestSchema, req) }),
@@ -136,10 +136,10 @@ export const api = {
   exportComment: (threadId: string, messageId: string) =>
     text(`api/threads/${encodeURIComponent(threadId)}/messages/${encodeURIComponent(messageId)}/export`),
   /** Posts threads to the matching PR's pending review; all unresolved ones without `threadIds`. */
-  exportToGithub: (req: GithubExportRequest) =>
-    json(GithubExportResponseSchema, 'api/github/export', {
+  exportReview: (req: ForgeExportRequest) =>
+    json(ForgeExportResponseSchema, 'api/forge/export', {
       method: 'POST',
-      body: encode(GithubExportRequestSchema, req),
+      body: encode(ForgeExportRequestSchema, req),
     }),
   addThread: (t: ThreadCreate) =>
     json(CommentThreadSchema.array(), 'api/threads', { method: 'POST', body: encode(ThreadCreateSchema, t) }),

@@ -3,14 +3,11 @@
 mod common;
 
 use std::path::Path;
-use std::sync::Arc;
 
 use common::git_in;
 use common::github::knows;
 use common::pr::{Fixture, as_git_url};
 use diffle::cli::repository::open_review_repository_with;
-use diffle::github::client::GithubClient;
-use diffle::github::hosts::{Github, GithubInstance};
 use diffle::mode::resolve::resolve_review;
 use diffle::protocol::EnterRequest;
 use serde_json::json;
@@ -40,8 +37,7 @@ async fn clones_foreign_prs_into_temp_storage_and_removes_them_including_after_a
     set("GIT_CONFIG_GLOBAL", &missing);
     set("TMPDIR", &scratch);
     let foreign = knows(Some(f.node(json!({ "url": "https://github.com/foreign/missing/pull/7" }))));
-    let github =
-        Github { instance: GithubInstance::github_com(), client: Some(Arc::new(foreign) as Arc<dyn GithubClient>) };
+    let github = foreign.forge();
     let mut req = EnterRequest::Pr { pr: Some("7".into()) };
     let gh = github.clone();
     assert!(open_review_repository_with(&mut req, &f.local, async |_| Ok((gh, None))).await.is_err());
@@ -54,8 +50,7 @@ async fn clones_foreign_prs_into_temp_storage_and_removes_them_including_after_a
     std::fs::write(&config, rewrite).unwrap();
     set("GIT_CONFIG_GLOBAL", &config);
     let foreign = knows(Some(f.node(json!({ "url": "https://github.com/foreign/repo/pull/7" }))));
-    let github =
-        Github { instance: GithubInstance::github_com(), client: Some(Arc::new(foreign) as Arc<dyn GithubClient>) };
+    let github = foreign.forge();
     let refs = git_in(&f.local, &["show-ref"]);
     let objects = git_in(&f.local, &["count-objects", "-v"]);
     let outside = tempfile::tempdir().unwrap();
@@ -69,7 +64,7 @@ async fn clones_foreign_prs_into_temp_storage_and_removes_them_including_after_a
         let temp = dunce::canonicalize(std::env::temp_dir()).unwrap();
         assert!(dunce::canonicalize(&clone_root).unwrap().starts_with(temp.join("")), "{}", clone_root.display());
         assert!(clone_root.file_name().unwrap().to_string_lossy().starts_with("diffle-pr-"));
-        let review = resolve_review(&req, &opened.repo, &github).await.unwrap();
+        let review = resolve_review(&req, &opened.repo, github.as_ref()).await.unwrap();
         let diffle::protocol::Review::Range { old, new, pr, .. } = &review else { panic!("a range") };
         assert_eq!(opened.repo.resolve(new).await.unwrap(), f.head);
         assert_eq!(opened.repo.resolve(old).await.unwrap(), f.merge_base);

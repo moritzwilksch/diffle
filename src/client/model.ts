@@ -447,7 +447,12 @@ export function iterationStep(
   return target ? iterationPick(shown, latest, target.n, end === 'higher') : null;
 }
 
-/** Local repository name, independent of GitHub discovery. */
+/** The forge's name as the UI shows it: what discovery reported, else GitHub, the default forge. */
+export function forgeName(metadata: import('@/shared/protocol.js').ForgeMetadata | null | undefined): string {
+  return metadata?.forge ?? 'GitHub';
+}
+
+/** Local repository name, independent of forge discovery. */
 export function repoName(snapshot: Snapshot): string {
   const parts = snapshot.root.split(/[\\/]/).filter(Boolean);
   return parts[parts.length - 1] ?? snapshot.root;
@@ -456,9 +461,9 @@ export function repoName(snapshot: Snapshot): string {
 /** Browser tab title; the PR number tells tabs of one repository apart. */
 export function documentTitle(
   snapshot: Snapshot,
-  github: import('@/shared/protocol.js').GithubMetadata | null = null,
+  metadata: import('@/shared/protocol.js').ForgeMetadata | null = null,
 ): string {
-  const pr = github?.pullRequest;
+  const pr = metadata?.pullRequest;
   return pr ? `diffle: ${pr.repository} #${pr.number}` : `diffle: ${repoName(snapshot)}`;
 }
 

@@ -2,7 +2,7 @@
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CommentThread, GithubMetadata } from '@/shared/protocol.js';
+import type { CommentThread, ForgeMetadata } from '@/shared/protocol.js';
 
 const api = { exportComment: vi.fn() };
 // The browser's clipboard, so the copy button's own acknowledgement runs as in a page.
@@ -32,7 +32,7 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   api.exportComment.mockReset();
   writeText.mockReset();
-  useStore.setState({ editingId: null, replyTo: null, focusedThread: null, github: { status: 'idle' } });
+  useStore.setState({ editingId: null, replyTo: null, focusedThread: null, forge: { status: 'idle' } });
   host = document.createElement('div');
   document.body.appendChild(host);
   root = createRoot(host);
@@ -43,14 +43,14 @@ afterEach(async () => {
 });
 
 describe('CommentCard GitHub button', () => {
-  const metadata = (reason: string | null): GithubMetadata => ({ reason }) as GithubMetadata;
+  const metadata = (reason: string | null): ForgeMetadata => ({ reason }) as ForgeMetadata;
   const post = () => host.querySelector<HTMLButtonElement>('button[title*="pending review"]');
 
   it('shows only when export is eligible', async () => {
-    useStore.setState({ github: { status: 'ready', data: metadata('No matching pull request') } });
+    useStore.setState({ forge: { status: 'ready', data: metadata('No matching pull request') } });
     await act(() => root.render(createElement(CommentCard, { thread })));
     expect(post()).toBeNull();
-    await act(() => useStore.setState({ github: { status: 'ready', data: metadata(null) } }));
+    await act(() => useStore.setState({ forge: { status: 'ready', data: metadata(null) } }));
     expect(post()).not.toBeNull();
   });
 });

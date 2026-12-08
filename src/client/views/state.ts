@@ -5,6 +5,7 @@ import { type LayoutState, type ReviewState, useStore, type ViewPlace } from '@/
 
 export type ViewId = 'diff' | 'graph' | 'tour';
 
+/** A key and what it does; `{forge}` in the action stands for the run's forge, as the overlay names it. */
 type HelpRow = [keys: string, action: string];
 export type HelpSection = { title: string; rows: HelpRow[] };
 

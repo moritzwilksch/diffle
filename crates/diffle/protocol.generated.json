@@ -542,7 +542,7 @@
           "$ref": "#/$defs/BlameMode"
         }
       },
-      "description": "Writable HTTP config fields; unknown keys, including CLI-only lspCommands and githubHosts, are stripped."
+      "description": "Writable HTTP config fields; unknown keys, including the CLI-only lspCommands and forge hosts maps, are stripped."
     },
     "EnterRequest": {
       "oneOf": [
@@ -676,7 +676,7 @@
       ],
       "description": "How a review between refs reacts when one of them moves. `on`: recompute at once, as a worktree\nreview follows edits. `off`: announce the move and wait for Reload. `auto`: wait for Reload when an\nendpoint names a branch, whose pushes and rebases should not swap the review out under the\nreviewer; recompute at once otherwise (a detached HEAD, a tag, an expression)."
     },
-    "GithubExportRequest": {
+    "ForgeExportRequest": {
       "type": "object",
       "properties": {
         "threadIds": {
@@ -686,9 +686,9 @@
           }
         }
       },
-      "description": "Body of `POST /api/github/export`. Without `threadIds`, every unresolved thread of the mode."
+      "description": "Body of `POST /api/forge/export`. Without `threadIds`, every unresolved thread of the mode."
     },
-    "GithubExportResponse": {
+    "ForgeExportResponse": {
       "type": "object",
       "properties": {
         "url": {
@@ -743,7 +743,7 @@
         "skipped"
       ]
     },
-    "GithubMetadata": {
+    "ForgeMetadata": {
       "type": "object",
       "properties": {
         "version": {
@@ -752,24 +752,28 @@
           "maximum": 9007199254740991,
           "description": "Snapshot.version used for this lookup; the client discards results for a different snapshot version."
         },
+        "forge": {
+          "type": "string",
+          "description": "The run's forge, by its product name, as the UI shows it."
+        },
         "repository": {
           "type": [
             "string",
             "null"
           ],
-          "description": "GitHub repository identified by the local origin URL."
+          "description": "The repository on the forge that the local origin URL points at."
         },
         "repositoryUrl": {
           "type": [
             "string",
             "null"
           ],
-          "description": "Its page, on whichever GitHub the run talks to."
+          "description": "Its page on the forge."
         },
         "pullRequest": {
           "anyOf": [
             {
-              "$ref": "#/$defs/GithubPullRequest"
+              "$ref": "#/$defs/ForgePullRequest"
             },
             {
               "type": "null"
@@ -786,6 +790,7 @@
       },
       "required": [
         "version",
+        "forge",
         "repository",
         "repositoryUrl",
         "pullRequest",
@@ -793,7 +798,7 @@
       ],
       "description": "Optional enrichment for a snapshot, independent of its comparison."
     },
-    "GithubPullRequest": {
+    "ForgePullRequest": {
       "type": "object",
       "properties": {
         "repository": {
@@ -5156,6 +5161,16 @@
             "type": "string"
           },
           "description": "GitHub Enterprise hosts: the host in remote urls → the host serving the web UI and API, the\nsame one for most. github.com needs no entry. Read-only over HTTP; set by editing the\nconfig file."
+        },
+        "gitlabHosts": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Self-managed GitLab hosts, the same shape as `githubHosts`: the host in remote urls → the host\nserving the web UI and API. gitlab.com needs no entry. Read-only over HTTP; set by editing the\nconfig file."
         }
       },
       "required": [
@@ -5165,7 +5180,8 @@
         "lineWrap",
         "blame",
         "lspCommands",
-        "githubHosts"
+        "githubHosts",
+        "gitlabHosts"
       ]
     },
     "ViewedBulkRequest": {

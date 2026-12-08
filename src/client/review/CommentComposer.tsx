@@ -5,7 +5,7 @@ import { TextArea } from '@/client/ui/TextArea.js';
 import { FileDiff, Link, MessageSquare } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useCopied } from '@/client/clipboard.js';
-import { composerKey } from '@/client/model.js';
+import { composerKey, forgeName } from '@/client/model.js';
 import { useStore } from '@/client/store.js';
 import { draftPermalink } from './permalink.js';
 
@@ -121,14 +121,15 @@ export function CommentComposer({ label, className }: { label: string; className
 }
 
 /**
- * Copies a GitHub permalink to the draft's lines, an icon at the header's end so the actions stay
- * uncrowded; absent when GitHub could not show them. Each draft and snapshot asks afresh, so lines
+ * Copies a forge permalink to the draft's lines, an icon at the header's end so the actions stay
+ * uncrowded; absent when the forge could not show them. Each draft and snapshot asks afresh, so lines
  * pushed since show the button.
  */
 function CopyLinkButton() {
   const flash = useStore((s) => s.flash);
   const draft = useStore((s) => s.draft);
   const snapshot = useStore((s) => s.snapshot);
+  const forge = useStore((s) => forgeName(s.forge.data));
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -146,7 +147,7 @@ function CopyLinkButton() {
       icon
       // The header row stays as tall as its label.
       className="-my-0.5 ml-auto py-0.5 text-muted hover:text-foreground"
-      title="Copy a GitHub permalink to these lines (yl)"
+      title={`Copy a ${forge} permalink to these lines (yl)`}
       aria-label="Copy link"
       onClick={async () => {
         if (!(await copy(url))) flash('The browser blocked clipboard access');

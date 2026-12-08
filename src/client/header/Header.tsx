@@ -7,7 +7,7 @@ import { nextTheme, type ThemeChoice } from '@/client/theme.js';
 import { panelOf, useActiveView } from '@/client/views/state.js';
 import { ViewSwitch } from '@/client/views/ViewSwitch.js';
 import { CommitStepper } from './CommitStepper.js';
-import { GithubMenu } from './GithubMenu.js';
+import { ForgeMenu } from './ForgeMenu.js';
 import { HistoryNav } from './HistoryNav.js';
 import { LspIndicator } from './LspStatus.js';
 import { ModePicker } from './ModePicker.js';
@@ -56,7 +56,7 @@ export function Header() {
           {snapshot.commit.message.split('\n', 1)[0]}
         </span>
       )}
-      <GithubMenu />
+      <ForgeMenu />
       <MovedNotice />
       <span className="shrink-0 whitespace-nowrap text-muted max-md:hidden">
         {changed} files · <span className="text-add">+{adds}</span> <span className="text-del">−{dels}</span>
