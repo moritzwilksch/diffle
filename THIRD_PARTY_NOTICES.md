@@ -4893,7 +4893,7 @@ Apache License
 ### Apache License 2.0
 
 Used by:
-- diffle 0.5.5 (https://github.com/moritzwilksch/diffle)
+- diffle 0.5.6 (https://github.com/moritzwilksch/diffle)
 - aws-lc-sys 0.47.0 (https://github.com/aws/aws-lc-rs)
 - dunce 1.0.5 (https://gitlab.com/kornelski/dunce)
 - ryu 1.0.23 (https://github.com/dtolnay/ryu)

@@ -2,7 +2,29 @@
 
 All notable changes to this project are documented in this file.
 
-## [0.5.5](https://github.com/moritzwilksch/diffle/compare/v0.5.4...v0.5.5) - 2026-11-26
+## [0.5.6](https://github.com/moritzwilksch/diffle/compare/v0.5.5...v0.5.6) - 2026-12-08
+
+### Features
+
+- _(tour)_ Return to the diff from a tree pick or `D` ([#524](https://github.com/moritzwilksch/diffle/pull/524))
+
+### Bug fixes
+
+- _(ci)_ Title releases with their tag ([#515](https://github.com/moritzwilksch/diffle/pull/515))
+
+### Performance
+
+- Speed up Viewed clicks and stop blaming every file ahead ([#522](https://github.com/moritzwilksch/diffle/pull/522))
+
+### Other
+
+- _(deps)_ Bump the cargo group with 8 updates ([#519](https://github.com/moritzwilksch/diffle/pull/519))
+- _(deps)_ Update flake.lock ([#521](https://github.com/moritzwilksch/diffle/pull/521))
+- _(deps)_ Update pixi lock file ([#520](https://github.com/moritzwilksch/diffle/pull/520))
+- _(deps)_ Bump amannn/action-semantic-pull-request ([#517](https://github.com/moritzwilksch/diffle/pull/517))
+- _(deps)_ Bump the npm group with 12 updates ([#518](https://github.com/moritzwilksch/diffle/pull/518))
+
+## [0.5.5](https://github.com/moritzwilksch/diffle/compare/v0.5.4...v0.5.5) - 2026-12-01
 
 ### Features
 
