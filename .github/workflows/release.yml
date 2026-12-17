@@ -1,5 +1,5 @@
 name: Release
-# Keeps a `chore: release vX.Y.Z` pull request open that bumps the version and updates CHANGELOG.md
+# Keeps a draft `chore: release vX.Y.Z` pull request open that bumps the version and updates CHANGELOG.md
 # from the conventional commits since the last tag. Merging it tags the release; the tag runs Publish.
 on:
   push:
@@ -110,6 +110,8 @@ jobs:
           branch: release
           base: main
           title: "chore: release ${{ steps.version.outputs.next }}"
+          # Opened as a draft; once marked ready, later updates leave it ready.
+          draft: true
           commit-message: "chore: release ${{ steps.version.outputs.next }}"
           body-path: ${{ runner.temp }}/notes.md
           add-paths: |
