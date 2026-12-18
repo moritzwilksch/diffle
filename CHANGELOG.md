@@ -2,7 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
-## [0.5.6](https://github.com/moritzwilksch/diffle/compare/v0.5.5...v0.5.6) - 2026-12-08
+## [0.5.7](https://github.com/moritzwilksch/diffle/compare/v0.5.6...v0.5.7) - 2026-12-18
+
+### Bug fixes
+
+- _(tree)_ Follow the file in view while scrolling ([#512](https://github.com/moritzwilksch/diffle/pull/512))
+
+## [0.5.6](https://github.com/moritzwilksch/diffle/compare/v0.5.5...v0.5.6) - 2026-12-10
 
 ### Features
 
