@@ -134,9 +134,9 @@ describe('client syntax classification', () => {
   });
 
   // Gaps in the lexers: these pin today's answers, so a fix upstream shows up here.
-  it('blocks what the lexers leave unmarked: PHP interpolations, keyword-named object keys', () => {
-    expect(blocked('php', '<?php $value = "literal {$symbol}";', 'symbol')).toBe(true);
-    expect(blocked('javascript', 'const object = { export: value };', 'export:')).toBe(true);
+  it('lets through code the lexers mark inside a literal or a keyword: PHP interpolations, keyword-named object keys', () => {
+    expect(blocked('php', '<?php $value = "literal {$symbol}";', 'symbol')).toBe(false);
+    expect(blocked('javascript', 'const object = { export: value };', 'export:')).toBe(false);
   });
 
   it('carries state across many lines', () => {
@@ -147,7 +147,7 @@ describe('client syntax classification', () => {
   });
 
   it('leaves languages without a lexer alone', () => {
-    expect(classifier.blocked('file', 'smalltalk', '"a comment"', 1, 3)).toBe(false);
+    expect(classifier.blocked('file', 'brainfuck', '[-]', 1, 1)).toBe(false);
   });
 
   it('leaves plain text, overlong lines, and oversized files alone', () => {

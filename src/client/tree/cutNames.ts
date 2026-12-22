@@ -1,8 +1,18 @@
 import { type RefObject, useEffect } from 'react';
 
-/** Whether the tree's own ellipsis is showing on the row's name. */
+/** Whether the box's text is wider than the box. Unlike `scrollWidth`, this sees the fraction of a pixel that already ellipsizes. */
+function overflows(el: Element): boolean {
+  const text = document.createRange();
+  text.selectNodeContents(el);
+  return text.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.01;
+}
+
+/** Whether the browser's ellipsis cuts the row's name: the name's box, or one of the parts it splits into, overflows. */
 function ellipsized(row: HTMLElement): boolean {
-  return Array.from(row.querySelectorAll('[data-truncate-marker]')).some((m) => getComputedStyle(m).opacity !== '0');
+  const name = row.querySelector('[data-item-section="content"] > :first-child');
+  if (!name) return false;
+  // An inline part is as wide as its text; its overflow shows on the block holding it.
+  return [name, ...name.querySelectorAll('[data-truncate-container]')].some(overflows);
 }
 
 /** Whether a pinned lane covers the tail of the row's name, or the pane's scroll offset hides its head. */
