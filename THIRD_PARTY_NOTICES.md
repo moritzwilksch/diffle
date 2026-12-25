@@ -2910,7 +2910,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### Apache-2.0
 
-#### @pierre/diffs 1.7.1
+#### @pierre/diffs 1.7.3
 
 ```
 Apache License
@@ -3104,7 +3104,7 @@ CONDITIONS OF ANY KIND, either express or implied. See the License for the
 specific language governing permissions and limitations under the License.
 ```
 
-#### @pierre/highlights 0.5.2
+#### @pierre/highlights 0.7.0
 
 ```
 Apache License
