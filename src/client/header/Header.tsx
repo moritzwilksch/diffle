@@ -1,5 +1,16 @@
 import { Button } from '@/client/ui/Button.js';
-import { GitCompareArrows, Keyboard, Monitor, Moon, PanelLeft, PanelRight, Settings, Sun } from 'lucide-react';
+import {
+  GitCompareArrows,
+  Keyboard,
+  Monitor,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  Settings,
+  Sun,
+} from 'lucide-react';
 import { useState } from 'react';
 import { repoName } from '@/client/model.js';
 import { useStore } from '@/client/store.js';
@@ -33,11 +44,10 @@ export function Header() {
       <Button
         variant="ghost"
         icon
-        className={layout.treeVisible ? '' : 'opacity-45'}
         onClick={() => setLayout({ treeVisible: !layout.treeVisible })}
         title="Toggle file tree (⌘/Ctrl+b)"
       >
-        <PanelLeft size="1rem" />
+        {layout.treeVisible ? <PanelLeftClose size="1rem" /> : <PanelLeftOpen size="1rem" />}
       </Button>
       <HistoryNav />
       <span className="inline-flex items-center gap-1.5 font-bold tracking-[0.02em] max-sm:hidden">
@@ -78,11 +88,10 @@ export function Header() {
       <Button
         variant="ghost"
         icon
-        className={panel.visible ? '' : 'opacity-45'}
         onClick={() => useStore.getState().setPanel(view.id, { visible: !panel.visible })}
         title={`Toggle ${view.panelLabel} (⌘/Ctrl+Shift+b)`}
       >
-        <PanelRight size="1rem" />
+        {panel.visible ? <PanelRightClose size="1rem" /> : <PanelRightOpen size="1rem" />}
       </Button>
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
     </header>
