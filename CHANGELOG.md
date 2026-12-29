@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.5.9](https://github.com/moritzwilksch/diffle/compare/v0.5.8...v0.5.9) - 2026-12-29
+
+### Features
+
+- _(settings)_ Add a code size setting ([#535](https://github.com/moritzwilksch/diffle/pull/535))
+
+### Bug fixes
+
+- _(comments)_ Let an edit be emptied and stop hovered tour cards flickering ([#537](https://github.com/moritzwilksch/diffle/pull/537))
+
 ## [0.5.8](https://github.com/moritzwilksch/diffle/compare/v0.5.7...v0.5.8) - 2026-12-29
 
 ### Features
