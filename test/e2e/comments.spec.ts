@@ -121,6 +121,28 @@ test('regression: closing a composer keeps its text until the comment is posted'
   await expect(composer).toHaveValue('About the whole file.');
 });
 
+test('regression: an edit can be emptied and typed anew, and an empty one does not save', async ({ page, diffle }) => {
+  await seedThreads(diffle.url, [{ path: 'tally/ledger.py', startLine: 3, endLine: 4, body: 'yes' }]);
+  await gotoFile(page, 'tally/ledger.py');
+  await page.getByRole('button', { name: /^Edit/ }).first().click();
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  const editor = page.locator('textarea').filter({ visible: true });
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveValue('yes');
+  await page.keyboard.press('End');
+  for (const left of ['ye', 'y', '', '']) {
+    await page.keyboard.press('Backspace');
+    await expect(editor).toHaveValue(left);
+  }
+  await expect(save).toBeDisabled();
+  await page.keyboard.press('Control+Enter');
+  await expect(editor).toBeVisible();
+  await page.keyboard.type('no');
+  await page.keyboard.press('Control+Enter');
+  await expect(editor).toBeHidden();
+  await expect.poll(async () => (await readThreads(diffle.url))[0]!.messages[0]!.body).toBe('no');
+});
+
 test('marks a thread the agent opened in its header, in the panel and inline', async ({ page, diffle }) => {
   await seedThreads(diffle.url, [
     {

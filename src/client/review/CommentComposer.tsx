@@ -25,7 +25,7 @@ export function CommentComposer({ label, className }: { label: string; className
   const key = useStore((s) => composerKey(s, { kind: 'draft' }));
   const text = useStore((s) => (key ? (s.unsent[key] ?? '') : ''));
   const setUnsent = useStore((s) => s.setUnsent);
-  const setText = (t: string) => key && setUnsent(key, t);
+  const setText = (t: string) => key && setUnsent(key, t || null);
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
 

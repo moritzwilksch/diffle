@@ -10,16 +10,16 @@ export const CARD_GAP = 8;
 
 /**
  * Each card's top, in the order given (document order): at its anchor, or below the card above it.
- * The active card sits exactly at its anchor and pushes the cards above it up, never past the top.
+ * The pinned card sits exactly at its anchor and pushes the cards above it up, never past the top.
  */
-export function placeCards(items: readonly MarginItem[], active: string | null): Map<string, number> {
+export function placeCards(items: readonly MarginItem[], pinned: string | null): Map<string, number> {
   const tops: number[] = [];
-  const pinned = items.findIndex((item) => item.id === active);
-  const from = Math.max(0, pinned);
+  const at = items.findIndex((item) => item.id === pinned);
+  const from = Math.max(0, at);
   for (let i = from; i < items.length; i++) {
     const item = items[i]!;
     const below = i > from ? tops[i - 1]! + items[i - 1]!.height + CARD_GAP : -Infinity;
-    tops[i] = i === pinned ? item.want : Math.max(item.want, below);
+    tops[i] = i === at ? item.want : Math.max(item.want, below);
   }
   for (let i = from - 1; i >= 0; i--) {
     const item = items[i]!;

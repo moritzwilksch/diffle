@@ -16,8 +16,8 @@ type TextAreaProps = Omit<ComponentProps<'textarea'>, 'ref' | 'value' | 'default
 export function TextArea({ ref, value, onValueChange, ...props }: TextAreaProps) {
   const own = useRef<HTMLTextAreaElement>(null);
   const node = ref ?? own;
-  // A change can leave `value` as it was (an edit cleared to '' stores the unchanged body), and then
-  // nothing above re-renders. Re-rendering here on every change still puts `value` back.
+  // A change can leave `value` as it was (a parent that refuses it), and then nothing above re-renders.
+  // Re-rendering here on every change still puts `value` back.
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   useLayoutEffect(() => {
     const textarea = node.current;
