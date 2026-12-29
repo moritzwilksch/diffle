@@ -7,7 +7,7 @@ import {
   DRAFT,
   threadAt,
   tourArticle,
-  useActiveCard,
+  usePinnedCard,
   useTextHighlights,
   useTourDraft,
   useTourThreads,
@@ -76,7 +76,7 @@ export function TourPage({ doc }: { doc: TourDocument }) {
   const hovering = useHoveredBlock<HoveredBlock>();
   const { live } = useTourThreads();
   const draft = useTourDraft();
-  const active = useActiveCard(hovered);
+  const active = usePinnedCard() ?? hovered;
   const reveal = useTour((s) => s.reveal);
   const { column, margin } = tourLayout(width, remPx());
   const anchors = useMemo(

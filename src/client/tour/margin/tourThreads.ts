@@ -29,11 +29,11 @@ export function useTourDraft(): TourDraft | null {
   return useStore((s) => (s.draft?.kind === 'tour' ? s.draft : null));
 }
 
-/** The card the reader is at: the draft, a reply being written, the focused thread, or the hovered one. */
-export function useActiveCard(hovered: string | null): string | null {
+/** The card the reader opened, which sits at its anchor: the draft, a reply being written, or the focused thread. */
+export function usePinnedCard(): string | null {
   return useStore((s) => {
     if (s.draft?.kind === 'tour') return DRAFT;
-    return s.replyTo ?? s.focusedThread ?? hovered;
+    return s.replyTo ?? s.focusedThread;
   });
 }
 

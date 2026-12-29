@@ -323,8 +323,8 @@ export interface ReviewState {
   visualAnchor: Cursor | null;
   /** Text typed into comment editors but not yet saved, by `composerKey`; closing an editor keeps it. */
   unsent: Record<string, string>;
-  /** Empty text forgets the entry. */
-  setUnsent(key: string, text: string): void;
+  /** Null forgets the entry; empty text is kept, as an edit may clear a message. */
+  setUnsent(key: string, text: string | null): void;
   /** Message being edited inline. */
   editingId: string | null;
   setEditingId(id: string | null): void;
@@ -1584,7 +1584,7 @@ export const useStore = create<ReviewState>((set, get) => {
     unsent: readUnsent(),
     setUnsent(key, text) {
       const { [key]: _, ...rest } = get().unsent;
-      const unsent = text ? { ...rest, [key]: text } : rest;
+      const unsent = text == null ? rest : { ...rest, [key]: text };
       try {
         sessionStorage.setItem(UNSENT_KEY, JSON.stringify(unsent));
       } catch {
@@ -2713,7 +2713,7 @@ export const useStore = create<ReviewState>((set, get) => {
         } catch (e) {
           return report('Posting the comment', e);
         }
-        if (key) get().setUnsent(key, '');
+        if (key) get().setUnsent(key, null);
         set({ draft: null });
         await get().refreshThreads();
         return;
@@ -2724,7 +2724,7 @@ export const useStore = create<ReviewState>((set, get) => {
         } catch (e) {
           return report('Posting the comment', e);
         }
-        if (key) get().setUnsent(key, '');
+        if (key) get().setUnsent(key, null);
         set({ draft: null });
         await get().refreshThreads();
         return;
@@ -2737,7 +2737,7 @@ export const useStore = create<ReviewState>((set, get) => {
       } catch (e) {
         return report('Posting the comment', e);
       }
-      if (key) get().setUnsent(key, '');
+      if (key) get().setUnsent(key, null);
       // Keep the cursor on the commented line so `e` / `dd` apply to it.
       const s = d.selection.range;
       set({
@@ -2759,7 +2759,7 @@ export const useStore = create<ReviewState>((set, get) => {
       } catch (e) {
         return report('Posting the reply', e);
       }
-      if (key) get().setUnsent(key, '');
+      if (key) get().setUnsent(key, null);
       if (get().replyTo === threadId) set({ replyTo: null });
       await get().refreshThreads();
     },
@@ -2771,7 +2771,7 @@ export const useStore = create<ReviewState>((set, get) => {
       } catch (e) {
         return report('Editing the message', e);
       }
-      if (key) get().setUnsent(key, '');
+      if (key) get().setUnsent(key, null);
       await get().refreshThreads();
     },
     deleteMessage: (threadId, messageId) =>

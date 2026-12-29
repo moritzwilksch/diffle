@@ -12,7 +12,7 @@ import {
   DRAFT,
   selectionSpot,
   type TourThread,
-  useActiveCard,
+  usePinnedCard,
   useTourDraft,
   useTourThreads,
 } from './tourThreads.js';
@@ -122,7 +122,9 @@ export function Margin({
   const cards = useRef(new Map<string, HTMLDivElement>());
   const { live } = useTourThreads();
   const draft = useTourDraft();
-  const active = useActiveCard(hovered);
+  // Hover never places a card: one that moved out from under a resting pointer would flicker back.
+  const pinned = usePinnedCard();
+  const active = pinned ?? hovered;
   const [tops, setTops] = useState<Map<string, number>>(new Map());
   const [heights, setHeights] = useState(0);
 
@@ -146,11 +148,11 @@ export function Margin({
           ];
     });
     placed.sort((a, b) => a.want - b.want);
-    const next = placeCards(placed, active);
+    const next = placeCards(placed, pinned);
     setTops((prev) => (same(prev, next) ? prev : next));
     // `items` follows `live` and `draft`; `layout` and `heights` count what moved without a render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [article, live, draft, active, layout, heights]);
+  }, [article, live, draft, pinned, layout, heights]);
   // The draft, once level with its anchor, scrolls into view only as far as it has to.
   const draftTop = tops.get(DRAFT);
   useEffect(() => {

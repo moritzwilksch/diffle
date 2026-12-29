@@ -158,6 +158,17 @@ export function runCli(args: string[]): Promise<string> {
   });
 }
 
+/** Open a thread on the pushed tour directly, on the element at `node`. */
+export async function seedTourThread(url: string, node: number[], body: string): Promise<CommentThread> {
+  const response = await fetch(new URL('api/tour/threads', url), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ node, target: { on: 'element' }, body }),
+  });
+  if (!response.ok) throw new Error(`seeding a tour thread failed: HTTP ${response.status} ${await response.text()}`);
+  return (await response.json()) as CommentThread;
+}
+
 /** Reply to a seeded thread directly, as `diffle comments reply` does. */
 export async function seedReply(url: string, threadId: string, reply: ReplyCreate): Promise<CommentThread> {
   const response = await fetch(new URL(`api/threads/${encodeURIComponent(threadId)}/replies`, url), {

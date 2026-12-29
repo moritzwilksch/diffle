@@ -2,7 +2,17 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from './fixtures.js';
 import { activePath, gotoFile, header, selectLines } from './browser.js';
-import { pushTour, readPrompt, readThreads, REPO_ROOT, runCli, seedReply, seedThreads, waitForLsp } from './server.js';
+import {
+  pushTour,
+  readPrompt,
+  readThreads,
+  REPO_ROOT,
+  runCli,
+  seedReply,
+  seedThreads,
+  seedTourThread,
+  waitForLsp,
+} from './server.js';
 import type { Page } from '@playwright/test';
 
 const TOUR = `
@@ -924,6 +934,42 @@ test.describe('the tour', () => {
       const [b, c] = [(await button.boundingBox())!, (await card.boundingBox())!];
       expect(b.y >= c.y + c.height || b.y + b.height <= c.y).toBe(true);
       await expect(page).toHaveScreenshot('tour-comment-button-clear.png');
+    });
+
+    test('regression: crowded cards stay put under a resting pointer; opening a thread moves its card to its anchor', async ({
+      page,
+      diffle,
+    }) => {
+      const questions = ['Skip a bad row?', 'Is matching strict enough?', 'Is exit code 1 right?'];
+      await pushTour(
+        diffle.url,
+        `<h2>Before this merges</h2><p>Three questions.</p><diffle-check>${questions.map((q) => `<diffle-item>${q}</diffle-item>`).join('')}</diffle-check>`,
+      );
+      await seedTourThread(diffle.url, [2, 0], 'Skip it and report it at the end, with its line number. '.repeat(4));
+      await seedTourThread(diffle.url, [2, 1], 'yes');
+      await seedTourThread(diffle.url, [2, 2], 'no');
+      const view = await showTour(page);
+      const cards = view.locator('.tour-margin-card');
+      await expect(cards).toHaveCount(3);
+      const tops = () => cards.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+      const before = await tops();
+
+      // The last card's lower edge: the card would leave the pointer if hovering moved it to its anchor.
+      const last = (await cards.nth(2).boundingBox())!;
+      await page.mouse.move(last.x + last.width / 2, last.y + last.height - 4);
+      await expect(cards.nth(2)).toHaveAttribute('data-active');
+      const seen = await cards.evaluateAll(async (els) => {
+        const layouts = new Set<string>();
+        for (let i = 0; i < 30; i++) {
+          await new Promise(requestAnimationFrame);
+          layouts.add(els.map((el) => Math.round(el.getBoundingClientRect().top)).join(' '));
+        }
+        return [...layouts];
+      });
+      expect(seen).toEqual([before.join(' ')]);
+
+      await page.getByRole('complementary').getByText('no', { exact: true }).click();
+      await expect.poll(async () => (await tops())[2]!).toBeLessThan(before[2]!);
     });
 
     test("a deep block's Comment button opens the composer level with it, without moving the page", async ({
