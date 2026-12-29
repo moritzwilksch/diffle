@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { reviewGeometry } from '@/client/review/geometry.js';
-import { remPx } from '@/client/scale.js';
+import { codeScale, remPx } from '@/client/scale.js';
 import { useStore } from '@/client/store.js';
 import { anchorTop } from './anchor.js';
 import {
@@ -35,7 +35,7 @@ export const tourPage = { scroll: (_by: number) => {}, step: (_by: 1 | -1): bool
  * How far below the page's top a taken section's heading lands: the gap the diff keeps above a file
  * header it lands, so both views land a heading alike.
  */
-const headingMargin = () => reviewGeometry(remPx()).layout.gap;
+const headingMargin = () => reviewGeometry(remPx(), codeScale()).layout.gap;
 /** The article's one column: a card's diff shows a 100-character line unwrapped. */
 export const PAGE_WIDTH = 920;
 /** How long a glide may take before the scroll follows the reader again, whether or not it got there. */

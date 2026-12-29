@@ -3,7 +3,8 @@ import { copyText } from '@/client/clipboard.js';
 import { api } from '@/client/api.js';
 import { clearWordFocus, focusedWord, moveWord, moveWordToEdge, scrollCursorInline } from '@/client/lsp/wordNav.js';
 import { currentPath, MODE_PANES } from '@/client/model.js';
-import { remPx } from '@/client/scale.js';
+import { reviewGeometry } from '@/client/review/geometry.js';
+import { codeScale, remPx } from '@/client/scale.js';
 import { escapeRegex } from '@/client/search/highlight.js';
 import { activeView, panelOf, showView, toggleView, useViews } from '@/client/views/state.js';
 import { copyCursorPermalink } from '@/client/review/permalink.js';
@@ -278,7 +279,7 @@ export function useKeymap(): void {
       if (e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'd' || e.key === 'u') && !isEditable(target)) {
         e.preventDefault();
         const h = document.querySelector('.codeview')?.clientHeight ?? 800;
-        const rows = Math.max(5, Math.floor(h / 2 / (1.25 * remPx()))); // 1.25rem: the diff row height
+        const rows = Math.max(5, Math.floor(h / 2 / reviewGeometry(remPx(), codeScale()).itemMetrics.lineHeight));
         s.moveCursorBy(e.key === 'd' ? rows : -rows);
         return;
       }

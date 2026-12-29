@@ -53,7 +53,7 @@ import {
   type ItemVersion,
   commentsOff,
 } from '@/client/model.js';
-import { onTextSizeChange, useRemPx } from '@/client/scale.js';
+import { onSizesChange, useCodeScale, useRemPx } from '@/client/scale.js';
 import { CODE_THEMES, DIFF_LIB, HIGHLIGHTER } from '@/client/theme.js';
 import { useStore, type CodeDraft, type Loaded, type ReviewState } from '@/client/store.js';
 import { gridColumns, useViews } from '@/client/views/state.js';
@@ -234,7 +234,8 @@ function drainHighlightLookahead(state: HighlightLookahead): void {
 
 export function ReviewPane() {
   const rem = useRemPx();
-  const geometry = useMemo(() => reviewGeometry(rem), [rem]);
+  const codeScale = useCodeScale();
+  const geometry = useMemo(() => reviewGeometry(rem, codeScale), [rem, codeScale]);
   const snapshot = useStore((s) => s.snapshot);
   const error = useStore((s) => s.error);
   const loaded = useStore((s) => s.loaded);
@@ -447,7 +448,7 @@ export function ReviewPane() {
   /** The jump last rendered; a newer one in the store has not landed yet. */
   const lastTarget = useRef(scrollTarget);
 
-  // A display toggle re-lays the rows out (split / unified, wrap, text size, the blame gutter narrowing the code,
+  // A display toggle re-lays the rows out (split / unified, wrap, text or code size, the blame gutter narrowing the code,
   // the pane resizing as the tree or the side panel hides, or as a view with another panel shows) or remounts
   // the viewer (theme). Neither is navigation, so the viewport holds: the row under the pane's top edge is
   // measured here, before React renders the change, and the request to land it at the same pixel goes out in
@@ -493,11 +494,11 @@ export function ReviewPane() {
       )
         hold();
     });
-    const offTextSize = onTextSizeChange(hold);
+    const offSizes = onSizesChange(hold);
     return () => {
       offViews();
       offStore();
-      offTextSize();
+      offSizes();
     };
   }, [geometry]);
 

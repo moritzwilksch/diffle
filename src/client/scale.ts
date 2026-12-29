@@ -1,11 +1,14 @@
 import { useSyncExternalStore } from 'react';
 
-/** Text sizes offered in Settings, in percent of the default. They scale the whole app, not only the text. */
-export const TEXT_SIZES = [80, 90, 100, 110, 125, 150] as const;
-export type TextSize = (typeof TEXT_SIZES)[number];
+/** Sizes offered in Settings, in percent of the default. */
+export const SIZES = [80, 90, 100, 110, 125, 150] as const;
+export type Size = (typeof SIZES)[number];
 
-const KEY = 'diffle:text-size';
-let applied: TextSize | null = null;
+/** `text` scales the whole app, not only the text; `code` scales the diff's rows on top of it. */
+export type Sizes = { text: Size; code: Size };
+
+const KEYS = { text: 'diffle:text-size', code: 'diffle:code-size' } as const;
+let applied: Sizes | null = null;
 let rem: number | null = null;
 const beforeChange = new Set<() => void>();
 const afterChange = new Set<() => void>();
@@ -26,28 +29,36 @@ export function remPx(): number {
   return rem;
 }
 
-/** `remPx()` that re-renders its component when the text size changes. */
-export function useRemPx(): number {
-  return useSyncExternalStore(
-    (onChange) => {
-      afterChange.add(onChange);
-      return () => afterChange.delete(onChange);
-    },
-    remPx,
-    () => 16,
-  );
+/** The code's size relative to the rest of the app; 1 until sizes are applied. */
+export function codeScale(): number {
+  return (applied?.code ?? 100) / 100;
 }
 
-/** Calls `listener` just before the text size changes, while the old layout can still be measured. */
-export function onTextSizeChange(listener: () => void): () => void {
+function subscribe(onChange: () => void): () => void {
+  afterChange.add(onChange);
+  return () => afterChange.delete(onChange);
+}
+
+/** `remPx()` that re-renders its component when the text size changes. */
+export function useRemPx(): number {
+  return useSyncExternalStore(subscribe, remPx, () => 16);
+}
+
+/** `codeScale()` that re-renders its component when the code size changes. */
+export function useCodeScale(): number {
+  return useSyncExternalStore(subscribe, codeScale, () => 1);
+}
+
+/** Calls `listener` just before the sizes change, while the old layout can still be measured. */
+export function onSizesChange(listener: () => void): () => void {
   beforeChange.add(listener);
   return () => beforeChange.delete(listener);
 }
 
-export function readTextSize(): TextSize {
+function readSize(key: string): Size {
   try {
-    const stored = Number(localStorage.getItem(KEY));
-    const size = TEXT_SIZES.find((s) => s === stored);
+    const stored = Number(localStorage.getItem(key));
+    const size = SIZES.find((s) => s === stored);
     if (size) return size;
   } catch {
     /* storage unavailable */
@@ -55,20 +66,25 @@ export function readTextSize(): TextSize {
   return 100;
 }
 
-export function storeTextSize(size: TextSize): void {
+export function readSizes(): Sizes {
+  return { text: readSize(KEYS.text), code: readSize(KEYS.code) };
+}
+
+export function storeSizes(sizes: Sizes): void {
   try {
-    localStorage.setItem(KEY, String(size));
+    localStorage.setItem(KEYS.text, String(sizes.text));
+    localStorage.setItem(KEYS.code, String(sizes.code));
   } catch {
     /* ignore */
   }
 }
 
-/** Scales the root font size (`html` in `styles/base.css`); a no-op when `size` is already applied. */
-export function applyTextSize(size: TextSize): void {
-  if (size === applied) return;
+/** Scales the root font size (`html` in `styles/base.css`) and the code; a no-op when `sizes` are already applied. */
+export function applySizes(sizes: Sizes): void {
+  if (sizes.text === applied?.text && sizes.code === applied.code) return;
   for (const listener of beforeChange) listener();
-  applied = size;
-  document.documentElement.style.setProperty('--diffle-text-scale', String(size / 100));
+  applied = sizes;
+  document.documentElement.style.setProperty('--diffle-text-scale', String(sizes.text / 100));
   rem = null;
   for (const notify of afterChange) notify();
 }

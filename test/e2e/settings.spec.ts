@@ -18,13 +18,13 @@ test('opens the mode picker on the current comparison', async ({ page }) => {
   await expect(picker).toMatchAriaSnapshot({ name: 'mode-picker.aria.yml' });
 });
 
-test('masks the version in the settings dialog', async ({ page }) => {
+test('opens the settings dialog', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  // The version changes with every release; its label stretches to the buttons, so the mask's width
-  // does not depend on the version's length.
-  await expect(page).toHaveScreenshot('settings.png', { mask: [page.getByTitle('Installed diffle version')] });
+  // The version changes with every release, so the screenshot shows a fixed one.
+  await page.getByTitle('Installed diffle version').evaluate((label) => (label.textContent = 'diffle v0.0.0'));
+  await expect(page).toHaveScreenshot('settings.png');
 });
 
 test('closes the settings dialog on Escape and on a click outside it', async ({ page }) => {
@@ -74,7 +74,7 @@ test('scales the app to the chosen text size and keeps the diff in place', async
   expect(line).not.toBeNull();
 
   await page.getByRole('button', { name: 'Settings' }).click();
-  await page.getByRole('combobox', { name: 'Text size' }).selectOption('125');
+  await page.getByRole('combobox', { name: 'UI text size' }).selectOption('125');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
@@ -86,4 +86,28 @@ test('scales the app to the chosen text size and keeps the diff in place', async
   // Kept in the browser: a reload opens at the same size.
   await page.reload();
   await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('18px');
+});
+
+test('scales only the code to the chosen code size and keeps the diff in place', async ({ page }) => {
+  const path = 'tally/ledger.py';
+  await gotoFile(page, path);
+  await page.locator(`[data-path="${path}"]`).first().hover();
+  await page.mouse.wheel(0, 200);
+  await page.waitForTimeout(300);
+  const line = await topLine(page, path);
+  expect(line).not.toBeNull();
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('combobox', { name: 'Code text size' }).selectOption('150');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  const row = page.locator('diffs-container [data-line]').first();
+  await expect(row).toHaveCSS('font-size', '18px');
+  await expect.poll(() => topLine(page, path)).toBe(line);
+  await expect(page).toHaveScreenshot('code-size-150.png');
+
+  // Kept in the browser: a reload opens at the same size.
+  await page.reload();
+  await expect(row).toHaveCSS('font-size', '18px');
 });
