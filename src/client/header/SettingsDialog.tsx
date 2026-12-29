@@ -126,14 +126,20 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             </label>
           ))}
         </div>
-        <h3 className="m-0 mt-[14px] mb-2">UI text size</h3>
-        <p className="m-0 mb-2 text-muted">Scales the whole app. Kept in this browser.</p>
-        <SizeSelect label="UI text size" value={sizes.text} onChange={(text) => setSizes({ ...sizes, text })} />
-        <h3 className="m-0 mt-[14px] mb-2">Code size</h3>
+        <h3 className="m-0 mt-[14px] mb-2">Text size</h3>
         <p className="m-0 mb-2 text-muted">
-          Scales the code in the diff, on top of the UI text size. Kept in this browser.
+          UI scales the whole app, Code the diff on top of it. Kept in this browser.
         </p>
-        <SizeSelect label="Code size" value={sizes.code} onChange={(code) => setSizes({ ...sizes, code })} />
+        <div className="flex items-center gap-4">
+          <label className="flex items-center gap-1.5">
+            UI
+            <SizeSelect label="UI text size" value={sizes.text} onChange={(text) => setSizes({ ...sizes, text })} />
+          </label>
+          <label className="flex items-center gap-1.5">
+            Code
+            <SizeSelect label="Code text size" value={sizes.code} onChange={(code) => setSizes({ ...sizes, code })} />
+          </label>
+        </div>
         <h3 className="m-0 mt-[14px] mb-2">Reload behavior</h3>
         <p className="m-0 mb-2 text-muted">Reload when a compared ref moves.</p>
         <div role="radiogroup" aria-label="Reload behavior" className="flex flex-col gap-1">
