@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## [0.5.8](https://github.com/moritzwilksch/diffle/compare/v0.5.7...v0.5.8) - 2026-12-29
+
+### Features
+
+- _(header)_ Show whether each sidebar is open in its icon ([#531](https://github.com/moritzwilksch/diffle/pull/531))
+
+### Bug fixes
+
+- _(tree)_ Drop the zoom ellipsis workarounds now that @pierre/trees ellipsizes natively ([#528](https://github.com/moritzwilksch/diffle/pull/528))
+
+### Build and CI
+
+- Check PR titles without pull_request_target ([#533](https://github.com/moritzwilksch/diffle/pull/533))
+- _(release)_ Open the release pull request as a draft ([#525](https://github.com/moritzwilksch/diffle/pull/525))
+
 ## [0.5.7](https://github.com/moritzwilksch/diffle/compare/v0.5.6...v0.5.7) - 2026-12-18
 
 ### Bug fixes
