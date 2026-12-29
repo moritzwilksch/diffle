@@ -22,13 +22,7 @@ export const TREE_CSS = `
 [data-item-section="decoration"] > span > span:first-child { float: inline-end; min-width: 1ch; margin: 0; text-align: center; }
 /* An unchanged row has nothing to show in its lanes; dropped, they leave the name the whole row, and
  * while scrolling sideways no opaque lane is pinned over its tail. */
-[data-type="item"]:has(> [data-item-section="decoration"]:empty) > :is([data-item-section="decoration"], [data-item-section="git"]) { display: none; }
-/* The tree shows a name's ellipsis once a hidden wrapping copy makes its cell taller than 1lh. At a
- * fractional browser zoom (110%) fixed-point rounding leaves every cell a hair taller, and the marker
- * then paints over names that fit (pierrecomputer/pierre#816). A wrapped copy is at least 2lh tall. */
-@container measure (height < 1.5lh) { [data-truncate-marker] { opacity: 0; } }
-/* A row scrolling into view is rendered afresh, and the ellipsis would fade in over a name already cut. */
-[data-truncate-container] { --truncate-marker-fade-in-duration: 0s; }
+[data-type="item"]:has([data-item-section="decoration"]:empty) :is([data-item-section="decoration"], [data-item-section="git"]) { display: none; }
 /* The library butts the search box against the toolbar above; give it the toolbar's own vertical rhythm. */
 [data-file-tree-search-container] { padding-top: 0.5rem; }
 /* An input's intrinsic width (its default 20 characters) would hold it wider than a narrow pane. */
@@ -42,6 +36,10 @@ export const TREE_CSS = `
   [data-file-tree-virtualized-list] {
     width: max-content; min-width: calc(100% - var(--scroll-tail, 0px)); padding-right: var(--scroll-tail, 0px);
   }
+  /* The library lays rows out of flow, each translated to its slot; stacked in one grid cell instead,
+   * each keeps its offset, and the widest row sets the list's width. */
+  [data-file-tree-virtualized-rows] { position: relative; display: grid; }
+  [data-file-tree-virtualized-rows] > [data-type="item"] { position: relative; grid-area: 1 / 1; }
   [data-type="item"] {
     /* \`pinLanes\` sets \`--lane-gutter\`: whether a sticky offset counts the scrollbar gutter depends on the browser. */
     --lane-pin: calc(var(--lane-edge) + var(--lane-gutter, 0px));
@@ -49,7 +47,10 @@ export const TREE_CSS = `
   }
   /* Keep the focus ring above the lanes. */
   [data-type="item"]:before { z-index: 2; }
-  [data-item-section="content"] { flex: none; max-width: none; overflow: visible; }
+  /* The name sets the row's width rather than ellipsizing: no size containment, no clip. The content
+   * fills the row, so the decoration it holds can sit at the row's end and stick from there. */
+  [data-item-section="content"] { flex: 1 0 auto; max-width: none; overflow: visible; container-type: normal; }
+  [data-item-section="content"] > :first-child { flex: none; max-width: none; overflow: visible; }
   [data-item-section="decoration"], [data-item-section="git"] {
     position: sticky; z-index: 1; align-self: stretch; display: flex; align-items: center;
     background-color: inherit;

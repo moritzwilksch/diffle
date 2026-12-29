@@ -69,6 +69,8 @@ export function FileTreePane() {
     initialExpansion: 'closed',
     initialExpandedPaths: directoriesOf(paths),
     search: true,
+    // Keep the filter while reading the diff; Escape still closes it.
+    searchBlurBehavior: 'keep',
     labels: LABELS,
     // The tree sizes rows and paddings in px; derive both from the root font size so it follows the app's scale.
     itemHeight: Math.round(1.875 * remPx()),
@@ -117,12 +119,6 @@ export function FileTreePane() {
   useEffect(() => {
     const body = bodyRef.current;
     if (!body) return;
-    // The library clears search on blur, even with its 'retain' option after typing.
-    // Keep the filter while reading the diff; Escape still explicitly closes it.
-    const retainSearch = (event: Event) => {
-      const target = event.composedPath()[0];
-      if (target instanceof Element && target.matches('[data-file-tree-search-input]')) event.stopPropagation();
-    };
     const onSearchKeyDown = (event: KeyboardEvent) => {
       if (
         model.getSearchValue().trim() &&
@@ -144,10 +140,8 @@ export function FileTreePane() {
       // The tree re-focuses its input when it renders; hand focus over after that update.
       requestAnimationFrame(focusReview);
     };
-    body.addEventListener('blur', retainSearch, true);
     body.addEventListener('keydown', onSearchKeyDown, true);
     return () => {
-      body.removeEventListener('blur', retainSearch, true);
       body.removeEventListener('keydown', onSearchKeyDown, true);
     };
   }, [model]);

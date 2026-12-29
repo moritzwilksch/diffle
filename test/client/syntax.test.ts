@@ -30,6 +30,7 @@ describe('client syntax classification', () => {
     ['swift', '// comment\nlet value = "string"'],
     ['php', '<?php // comment\n$value = "string";'],
     ['shellscript', '# comment\nvalue="string"'],
+    ['nushell', '# comment\nlet value = "string"'],
     ['ocaml', '(* comment *)\nlet value = "string"'],
     ['tsx', '// comment\nconst value = <div title="string">text</div>;'],
   ])('blocks comments and string text in %s', (lang, source) => {
@@ -43,6 +44,7 @@ describe('client syntax classification', () => {
     ['javascript', 'const value = `literal ${symbol}`'],
     ['ruby', 'value = "literal #{symbol}"'],
     ['shellscript', 'value="literal ${symbol}"'],
+    ['php', '<?php $value = "literal {$symbol}";'],
     ['swift', 'let value = "literal \\(symbol)"'],
   ])('keeps interpolated expressions actionable in %s', (lang, source) => {
     expect(blocked(lang, source, 'literal')).toBe(true);
@@ -85,6 +87,7 @@ describe('client syntax classification', () => {
     }
     expect(blocked('typescript', 'const exported = value;', 'exported')).toBe(false);
     expect(blocked('typescript', 'const value = `text ${object.const}`;', 'const}')).toBe(false);
+    expect(blocked('javascript', 'const object = { export: value };', 'export:')).toBe(false);
   });
 
   it('handles multiline syntax, Unicode columns, nested comments and JSX', () => {
@@ -133,12 +136,6 @@ describe('client syntax classification', () => {
     expect(blocked('typescript', 'let value: "literal";', 'literal')).toBe(true);
   });
 
-  // Gaps in the lexers: these pin today's answers, so a fix upstream shows up here.
-  it('blocks what the lexers leave unmarked: PHP interpolations, keyword-named object keys', () => {
-    expect(blocked('php', '<?php $value = "literal {$symbol}";', 'symbol')).toBe(true);
-    expect(blocked('javascript', 'const object = { export: value };', 'export:')).toBe(true);
-  });
-
   it('carries state across many lines', () => {
     const source = ['const before = 1;', '/*', ...Array(250).fill('comment'), '*/', 'const after = before;'].join('\n');
     expect(classifier.blocked('file', 'typescript', source, 200, 0)).toBe(true);
@@ -147,7 +144,7 @@ describe('client syntax classification', () => {
   });
 
   it('leaves languages without a lexer alone', () => {
-    expect(classifier.blocked('file', 'smalltalk', '"a comment"', 1, 3)).toBe(false);
+    expect(classifier.blocked('file', 'unknown-language', '"a comment"', 1, 3)).toBe(false);
   });
 
   it('leaves plain text, overlong lines, and oversized files alone', () => {
