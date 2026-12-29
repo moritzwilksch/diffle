@@ -1,4 +1,4 @@
-import { useLayoutEffect, useReducer, useRef, type ComponentProps, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type ComponentProps, type RefObject } from 'react';
 
 type TextAreaProps = Omit<ComponentProps<'textarea'>, 'ref' | 'value' | 'defaultValue' | 'onChange'> & {
   ref?: RefObject<HTMLTextAreaElement | null>;
@@ -16,21 +16,9 @@ type TextAreaProps = Omit<ComponentProps<'textarea'>, 'ref' | 'value' | 'default
 export function TextArea({ ref, value, onValueChange, ...props }: TextAreaProps) {
   const own = useRef<HTMLTextAreaElement>(null);
   const node = ref ?? own;
-  // A change can leave `value` as it was (a parent that refuses it), and then nothing above re-renders.
-  // Re-rendering here on every change still puts `value` back.
-  const [, rerender] = useReducer((n: number) => n + 1, 0);
   useLayoutEffect(() => {
     const textarea = node.current;
     if (textarea && textarea.value !== value) textarea.value = value;
   });
-  return (
-    <textarea
-      {...props}
-      ref={node}
-      onChange={(e) => {
-        onValueChange(e.target.value);
-        rerender();
-      }}
-    />
-  );
+  return <textarea {...props} ref={node} onChange={(e) => onValueChange(e.target.value)} />;
 }

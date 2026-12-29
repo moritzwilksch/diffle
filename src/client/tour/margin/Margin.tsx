@@ -12,7 +12,7 @@ import {
   DRAFT,
   selectionSpot,
   type TourThread,
-  useActiveCard,
+  usePinnedCard,
   useTourDraft,
   useTourThreads,
 } from './tourThreads.js';
@@ -122,9 +122,9 @@ export function Margin({
   const cards = useRef(new Map<string, HTMLDivElement>());
   const { live } = useTourThreads();
   const draft = useTourDraft();
-  const active = useActiveCard(hovered);
   // Hover never places a card: one that moved out from under a resting pointer would flicker back.
-  const pinned = useActiveCard(null);
+  const pinned = usePinnedCard();
+  const active = pinned ?? hovered;
   const [tops, setTops] = useState<Map<string, number>>(new Map());
   const [heights, setHeights] = useState(0);
 
