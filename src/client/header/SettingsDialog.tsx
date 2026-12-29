@@ -2,7 +2,7 @@ import { Dialog, DialogContent } from '@/client/ui/dialog.js';
 import { Button } from '@/client/ui/Button.js';
 import { TextArea } from '@/client/ui/TextArea.js';
 import { useEffect, useRef, useState } from 'react';
-import { applyTextSize, readTextSize, storeTextSize, TEXT_SIZES, type TextSize } from '@/client/scale.js';
+import { applySizes, readSizes, SIZES, type Size, storeSizes } from '@/client/scale.js';
 import { useStore } from '@/client/store.js';
 import type { BlameMode, FollowRefs } from '@/shared/protocol.js';
 
@@ -26,14 +26,14 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [followRefs, setFollowRefs] = useState(config.followRefs);
   const [lineWrap, setLineWrap] = useState(config.lineWrap);
   const [blame, setBlame] = useState(config.blame);
-  const [textSize, setTextSize] = useState(readTextSize);
+  const [sizes, setSizes] = useState(readSizes);
   const [saving, setSaving] = useState(false);
   const overrides = Object.entries(config.lspCommands).sort(([a], [b]) => a.localeCompare(b));
 
   const save = async () => {
     setSaving(true);
-    storeTextSize(textSize);
-    applyTextSize(textSize);
+    storeSizes(sizes);
+    applySizes(sizes);
     await saveConfig({
       autoViewed: text
         .split('\n')
@@ -126,19 +126,14 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             </label>
           ))}
         </div>
-        <h3 className="m-0 mt-[14px] mb-2">Text size</h3>
+        <h3 className="m-0 mt-[14px] mb-2">UI text size</h3>
         <p className="m-0 mb-2 text-muted">Scales the whole app. Kept in this browser.</p>
-        <select
-          aria-label="Text size"
-          value={textSize}
-          onChange={(e) => setTextSize(Number(e.target.value) as TextSize)}
-        >
-          {TEXT_SIZES.map((size) => (
-            <option key={size} value={size}>
-              {size === 100 ? '100% (default)' : `${size}%`}
-            </option>
-          ))}
-        </select>
+        <SizeSelect label="UI text size" value={sizes.text} onChange={(text) => setSizes({ ...sizes, text })} />
+        <h3 className="m-0 mt-[14px] mb-2">Code size</h3>
+        <p className="m-0 mb-2 text-muted">
+          Scales the code in the diff, on top of the UI text size. Kept in this browser.
+        </p>
+        <SizeSelect label="Code size" value={sizes.code} onChange={(code) => setSizes({ ...sizes, code })} />
         <h3 className="m-0 mt-[14px] mb-2">Reload behavior</h3>
         <p className="m-0 mb-2 text-muted">Reload when a compared ref moves.</p>
         <div role="radiogroup" aria-label="Reload behavior" className="flex flex-col gap-1">
@@ -182,5 +177,17 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function SizeSelect({ label, value, onChange }: { label: string; value: Size; onChange: (size: Size) => void }) {
+  return (
+    <select aria-label={label} value={value} onChange={(e) => onChange(Number(e.target.value) as Size)}>
+      {SIZES.map((size) => (
+        <option key={size} value={size}>
+          {size === 100 ? '100% (default)' : `${size}%`}
+        </option>
+      ))}
+    </select>
   );
 }

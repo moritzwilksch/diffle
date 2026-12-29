@@ -7,7 +7,7 @@ describe('review geometry', () => {
     { rem: 16, lineHeight: 20, spacing: 8, diffHeaderHeight: 44, hunkSeparatorHeight: 32 },
     { rem: 18, lineHeight: 23, spacing: 9, diffHeaderHeight: 50, hunkSeparatorHeight: 36 },
   ])('shares row, header and separator sizes with CSS at $rem px/rem', ({ rem, ...metrics }) => {
-    const { itemMetrics, css } = reviewGeometry(rem);
+    const { itemMetrics, css } = reviewGeometry(rem, 1);
     expect(itemMetrics).toEqual(metrics);
     expect(css).toContain(`--diffs-line-height: ${metrics.lineHeight}px;`);
     expect(css).toContain(`--diffs-gap-block: ${metrics.spacing}px;`);
@@ -17,8 +17,14 @@ describe('review geometry', () => {
     expect(css).toContain(`[data-separator='line-info'] { height: ${metrics.hunkSeparatorHeight}px; }`);
   });
 
+  it('scales the code rows alone, leaving headers and separators at the app size', () => {
+    const { itemMetrics, css } = reviewGeometry(16, 1.5);
+    expect(itemMetrics).toEqual({ lineHeight: 30, spacing: 8, diffHeaderHeight: 44, hunkSeparatorHeight: 32 });
+    expect(css).toContain('--diffs-font-size: 20px;');
+  });
+
   it('quantizes primitive sizes before composing them, so fractional roots cannot accumulate row drift', () => {
-    const { itemMetrics, layout, edge } = reviewGeometry(13.37);
+    const { itemMetrics, layout, edge } = reviewGeometry(13.37, 1);
     for (const value of [...Object.values(itemMetrics), ...Object.values(layout), edge]) {
       expect(Number.isInteger(value)).toBe(true);
     }
